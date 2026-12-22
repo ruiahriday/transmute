@@ -207,7 +207,7 @@ final class QuickAccess: ObservableObject {
         /// Runs `body` with the capture's file once its smart name is settled (a moment at most),
         /// so an editor never opens a file that's about to be renamed.
         func withFile(_ body: @escaping @MainActor (URL) -> Void) {
-            if !names.isNaming(url) {
+            if !names.isSettling(url) {
                 body(names.resolve(url))
                 return
             }
@@ -325,8 +325,8 @@ struct QuickAccessCard: View {
                         .help("Close")
                     }
                 }
-                // A file being dragged keeps the name it has, so the app it's dropped on can still read it.
-                .onDrag { NSItemProvider(contentsOf: names.hold(result.url)) ?? NSItemProvider() }
+                // A file dragged while it's being named keeps its name until the app it's dropped on has read it.
+                .onDrag { NSItemProvider(contentsOf: names.dragging(result.url)) ?? NSItemProvider() }
                 .help("Drag into any app")
             Divider()
             HStack(spacing: 2) {

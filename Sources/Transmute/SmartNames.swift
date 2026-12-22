@@ -183,6 +183,8 @@ struct SmartName: Sendable, Equatable {
     var text: String
     /// What wrote the title: "Apple Intelligence", "Claude" or "Screen text".
     var engine: String
+    /// Why a better engine wasn't used, when one was tried ("Apple Intelligence took too long").
+    var note: String? = nil
 }
 
 /// A CGImage that can cross into background work (CGImage is immutable).
@@ -302,14 +304,64 @@ enum SmartNamer {
         let ranked = candidates.sorted { score($0) > score($1) }
         let best = ranked[0]
         if strongOnly, best.box.height < median * 1.45 { return nil }
-        var title = tidy(best.text)
+        // A big heading that wraps onto two or three lines is one heading ("PLEASE RECORD" / "UNBOXING VIDEO").
+        let block = best.box.height >= median * 1.3 ? headingBlock(best, in: candidates) : [best]
+        var title = tidy(block.map { tidy($0.text) }.joined(separator: " "))
         // A one-word heading ("Downloads") reads better with the line that goes with it.
-        if best.text.split(separator: " ").count == 1, best.text.count < 14,
+        if block.count == 1, best.text.split(separator: " ").count == 1, best.text.count < 14,
            let next = ranked.dropFirst().first(where: { $0.box.height >= best.box.height * 0.65
                && abs($0.box.midY - best.box.midY) < best.box.height * 6 && tidy($0.text) != title }) {
             title += " - " + tidy(next.text)
         }
         return limit(title, to: 70)
+    }
+
+    /// The lines of a heading that wraps: same size, one right under the other, lined up.
+    static func headingBlock(_ best: TextPiece, in lines: [TextPiece]) -> [TextPiece] {
+        func continues(_ line: TextPiece, from edge: TextPiece, below: Bool) -> Bool {
+            let ratio = line.box.height / edge.box.height
+            guard ratio > 0.8, ratio < 1.25, line.text.split(separator: " ").count <= 8 else { return false }
+            let gap = below ? edge.box.minY - line.box.maxY : line.box.minY - edge.box.maxY
+            guard gap > -edge.box.height * 0.3, gap < edge.box.height * 0.9 else { return false }
+            let overlap = min(line.box.maxX, edge.box.maxX) - max(line.box.minX, edge.box.minX)
+            return overlap > min(line.box.width, edge.box.width) * 0.3
+        }
+        var block = [best]
+        while block.count < 3 {
+            if let last = block.last, let next = lines.first(where: { !block.contains($0) && continues($0, from: last, below: true) }) {
+                block.append(next)
+            } else if let first = block.first,
+                      let previous = lines.first(where: { !block.contains($0) && continues($0, from: first, below: false) }) {
+                block.insert(previous, at: 0)
+            } else {
+                break
+            }
+        }
+        return block
+    }
+
+    /// "PLEASE RECORD UNBOXING VIDEO" → "Please record unboxing video". Short acronyms ("USB", "PDF") and
+    /// codes with digits ("Q4", "B59") stay as they are; text with any small letters isn't touched.
+    static func calmCaps(_ text: String) -> String {
+        let letters = text.filter(\.isLetter)
+        guard letters.count >= 4, !letters.contains(where: \.isLowercase), letters.contains(where: \.isUppercase) else { return text }
+        let small: Set<String> = ["a", "an", "the", "and", "or", "of", "to", "in", "on", "for", "at", "by", "is", "it",
+                                  "my", "you", "our", "we", "be", "no", "not", "as", "are", "all", "new", "how", "why",
+                                  "get", "out", "off", "now", "up", "top", "day", "buy", "pay", "see", "per", "via", "vs"]
+        var started = false
+        var words: [String] = []
+        for token in text.split(separator: " ", omittingEmptySubsequences: false) {
+            var word = String(token)
+            let wordLetters = word.filter(\.isLetter)
+            if !wordLetters.isEmpty {
+                if !word.contains(where: \.isNumber), wordLetters.count >= 4 || small.contains(wordLetters.lowercased()) {
+                    word = started ? word.lowercased() : word.lowercased().capitalizedFirst
+                }
+                started = true
+            }
+            words.append(word)
+        }
+        return words.joined(separator: " ")
     }
 
     /// Strips bullets and stray punctuation from the ends, and squeezes spaces.
@@ -351,13 +403,152 @@ enum SmartNamer {
             if part.isEmpty { return false }
             if !appName.isEmpty, lower == appName || (lower.count >= 4 && appName.contains(lower)) { return false }
             if lower.range(of: #"^[^@\s]+@[^@\s]+\.[a-z]{2,}$"#, options: .regularExpression) != nil { return false }
+            if isPlaceholderName(part) { return false }
             return !["google chrome", "safari", "firefox", "mozilla firefox", "microsoft edge", "brave", "arc", "opera"].contains(lower)
-        }
+        }.map(withoutViewerExtension)
         let joined = tidy(parts.joined(separator: " - "))
         let generic: Set<String> = ["", "untitled", "new tab", "start page", "favorites", "window", "home", "spinform",
                                     "new window", "document", "inbox", "general", "settings", "system settings"]
         guard !generic.contains(joined.lowercased()), joined.filter(\.isLetter).count >= 2 else { return nil }
         return limit(joined, to: 70)
+    }
+
+    /// File names that say nothing about what's in them: "98A6C213-5050-….png", "IMG_2041.HEIC",
+    /// "Screenshot 2026-12-22 at 10.00.00", "image (3).png".
+    static func isPlaceholderName(_ text: String) -> Bool {
+        var name = text.trimmingCharacters(in: .whitespaces)
+        let ext = (name as NSString).pathExtension
+        if !ext.isEmpty, ext.count <= 5, ext.allSatisfy({ $0.isLetter || $0.isNumber }) {
+            name = (name as NSString).deletingPathExtension
+        }
+        let lower = name.lowercased().trimmingCharacters(in: .whitespaces)
+        if lower.isEmpty { return true }
+        let patterns = [
+            #"^[0-9a-f]{8}(-?[0-9a-f]{4}){3}-?[0-9a-f]{12}$"#,                                  // a UUID
+            #"^(?=.*[0-9])[0-9a-f_\-]{16,}$"#,                                                  // a long hash
+            #"^(img|dsc|dscn|dscf|pxl|mvimg|vid|mov|photo|image|picture|pic|scan|download|file|untitled)[ _\-]?[0-9_\-\s()]*$"#,
+            #"^(screenshot|screen shot|screen recording|spinform|cleanshot|capture|snip|snapshot)\b.*[0-9]"#,
+            #"^[0-9_\-\s.()]+$"#,                                                               // only numbers
+        ]
+        return patterns.contains { lower.range(of: $0, options: .regularExpression) != nil }
+    }
+
+    /// "Team photo.heic" → "Team photo": the extension of a picture or PDF open in a viewer says nothing.
+    static func withoutViewerExtension(_ name: String) -> String {
+        let ext = (name as NSString).pathExtension.lowercased()
+        let viewer: Set<String> = ["png", "jpg", "jpeg", "heic", "heif", "gif", "tif", "tiff", "webp", "bmp", "pdf"]
+        guard viewer.contains(ext) else { return name }
+        let base = (name as NSString).deletingPathExtension.trimmingCharacters(in: .whitespaces)
+        return base.isEmpty ? name : base
+    }
+
+    // MARK: Documents
+
+    /// Kinds of document, as their own text names them; more specific ones first.
+    static let documentKinds = [
+        "price list", "price chart", "rate card", "tariff card", "tax invoice", "proforma invoice", "invoice", "receipt",
+        "quotation", "estimate", "purchase order", "order confirmation", "order summary", "bank statement",
+        "account statement", "credit card statement", "boarding pass", "e-ticket", "itinerary", "booking confirmation",
+        "reservation", "payslip", "pay slip", "salary slip", "electricity bill", "phone bill", "bill", "timetable",
+        "agenda", "meeting notes", "minutes", "certificate", "agreement", "contract", "resume", "brochure",
+        "spec sheet", "specifications", "datasheet", "checklist", "shopping list", "to-do list", "menu", "report",
+        "schedule", "statement",
+    ]
+
+    /// The kind of document the text says it is ("Price list w.e.f. 08.09.2025" → "price list"). Only short lines
+    /// that start with the kind count, so a chat that mentions "the report" isn't a report.
+    static func documentKind(_ lines: [TextPiece]) -> String? {
+        let heights = lines.map(\.box.height).sorted()
+        let median = heights.isEmpty ? 0 : heights[heights.count / 2]
+        let entries = lines.map { line -> (lower: String, original: String, big: Bool) in
+            let squeezed = line.text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            return (squeezed.lowercased(), squeezed, line.box.height >= median * 1.25)
+        }.filter { $0.lower.split(separator: " ").count <= 6 }
+        for kind in documentKinds {
+            let specific = kind.contains(" ") || kind.contains("-")
+            for entry in entries {
+                let line = entry.lower
+                guard line == kind || line.hasPrefix(kind + " ") || line.hasPrefix(kind + ":") else { continue }
+                if specific { return kind }
+                // One word like "Menu" or "Report" is a button as often as a title: it counts when it's
+                // heading-sized, in capitals on its own ("INVOICE"), or numbered ("Invoice #4821").
+                let rest = String(line.dropFirst(kind.count))
+                let numbered = rest.range(of: #"^[:\s]*(#|no\.?|nr\.?|number)?\s*[0-9]"#, options: .regularExpression) != nil
+                let capitals = line == kind && kind != "menu" && !entry.original.contains(where: \.isLowercase)
+                if entry.big || capitals || numbered { return kind }
+            }
+        }
+        return nil
+    }
+
+    /// The name the text keeps repeating, like a product in every row of a price list ("XEV 9e").
+    static func repeatedSubject(_ lines: [TextPiece], minimum: Int = 3) -> String? {
+        let stop: Set<String> = ["the", "and", "for", "with", "without", "this", "that", "from", "your", "you", "are",
+                                 "was", "will", "have", "has", "not", "all", "can", "our", "per", "inc", "incl", "ltd",
+                                 "total", "price", "prices", "amount", "tax", "taxes", "date", "name", "page", "road",
+                                 "registration", "on", "of", "in", "to", "at", "by", "or", "no", "yes", "qty", "rs",
+                                 "inr", "usd", "gst", "vat", "item", "items", "model", "variant"]
+        var counts: [String: (text: [String: Int], count: Int)] = [:]
+        func add(_ key: String, _ original: String) {
+            var entry = counts[key] ?? ([:], 0)
+            entry.count += 1
+            entry.text[original, default: 0] += 1
+            counts[key] = entry
+        }
+        func usable(_ word: Substring) -> Bool {
+            let lower = word.lowercased()
+            return word.count >= 2 && word.count <= 24 && word.contains(where: \.isLetter) && !stop.contains(lower)
+        }
+        for line in lines {
+            let words = line.text.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            for (index, word) in words.enumerated() where usable(word) {
+                // Proper names and codes: capitals or digits ("XEV", "9e", "Galaxy", "S25").
+                guard word.first?.isUppercase == true || word.contains(where: \.isNumber) else { continue }
+                add(word.lowercased(), String(word))
+                if index + 1 < words.count, usable(words[index + 1]) {
+                    let pair = "\(word) \(words[index + 1])"
+                    add(pair.lowercased(), pair)
+                }
+            }
+        }
+        // Pairs win over single words they contain when they come up about as often.
+        let ranked = counts.filter { $0.value.count >= minimum }
+            .sorted { a, b in
+                let wa = Double(a.value.count) * (a.key.contains(" ") ? 1.1 : 1)
+                let wb = Double(b.value.count) * (b.key.contains(" ") ? 1.1 : 1)
+                return wa == wb ? a.key < b.key : wa > wb
+            }
+        guard let top = ranked.first else { return nil }
+        return top.value.text.max { $0.value == $1.value ? $0.key > $1.key : $0.value < $1.value }?.key
+    }
+
+    /// For documents that name their kind: "Mahindra XEV 9e price list" from the kind, the name the page
+    /// repeats and the logo-sized word at the top.
+    static func documentTitle(_ lines: [TextPiece]) -> String? {
+        guard let kind = documentKind(lines) else { return nil }
+        let subject = repeatedSubject(lines)
+        let heights = lines.map(\.box.height).sorted()
+        let median = heights.isEmpty ? 0 : heights[heights.count / 2]
+        // A brand: the biggest one- or two-word text near the top, clearly bigger than the rest.
+        let brand = lines
+            .filter { $0.box.midY >= 0.7 && $0.box.height >= median * 1.4 && isUsefulLine($0.text) }
+            .filter { line in
+                let words = line.text.split(separator: " ")
+                return words.count <= 2 && line.text.allSatisfy { $0.isLetter || $0 == " " || $0 == "-" || $0 == "&" }
+            }
+            .max { $0.box.height < $1.box.height }
+            .map { tidy($0.text) }
+            .flatMap { text -> String? in
+                let lower = text.lowercased()
+                if lower.contains(kind) || documentKinds.contains(lower) { return nil }
+                if let subject, overlaps(text, subject) { return nil }
+                return text.contains(where: \.isUppercase) ? calmCaps(text) : text.capitalizedFirst
+            }
+        var parts: [String] = []
+        if let brand { parts.append(brand) }
+        if let subject { parts.append(calmCaps(subject)) }
+        parts.append(parts.isEmpty ? kind.capitalizedFirst : kind)
+        return limit(parts.joined(separator: " "), to: 70)
     }
 
     /// Two names say the same thing when one contains the other or they share most words.
@@ -383,8 +574,12 @@ enum SmartNamer {
         let source = analysis.source
         let window = cleanTitle(source.windowTitle, app: source.app)
         let isTheWindow = source.share >= 0.5 && source.fill >= 0.5
+        let document = documentTitle(analysis.lines)
         var parts: [String] = []
-        if isTheWindow, let window {
+        if let document {
+            // A price list, invoice or ticket: what it is and what it's for, not its first row or its file name.
+            parts.append(document)
+        } else if isTheWindow, let window {
             parts.append(window)
             // A real heading adds to a short window title ("Budget" + "Revenue by region").
             if window.count < 28, let heading = headline(analysis.lines, strongOnly: true), !overlaps(heading, window) {
@@ -404,7 +599,7 @@ enum SmartNamer {
             parts.append(analysis.labels.prefix(2).joined(separator: " and ").capitalizedFirst)
         }
         guard !parts.isEmpty else { return nil }
-        return limit(parts.joined(separator: " - "), to: 100)
+        return limit(parts.map(calmCaps).joined(separator: " - "), to: 100)
     }
 
     /// Up to `count` words from the text for Spotlight, most frequent and biggest first.
@@ -439,31 +634,55 @@ enum SmartNamer {
         var words = keywords(from: analysis.lines)
         var title: String?
         var engine = "Screen text"
+        var note: String?
 
-        if settings.engine == .claude, let key = settings.claudeKey, !key.isEmpty {
-            let context = describe(analysis, app: app)
-            if let reply = try? await Deadline.run(45, "Naming with Claude", {
-                try await ClaudeNamer.name(picture.image, context: context, model: settings.claudeModel, key: key)
-            }), let cleaned = cleanModelTitle(reply.title, app: app) {
-                title = cleaned
-                engine = "Claude"
-                words = Array((reply.keywords.map { tidy($0) }.filter { !$0.isEmpty } + words).prefix(16))
+        if settings.engine == .claude {
+            if let key = settings.claudeKey, !key.isEmpty {
+                let context = describe(analysis, app: app)
+                do {
+                    let reply = try await Deadline.run(45, "Naming with Claude") {
+                        try await ClaudeNamer.name(picture.image, context: context, model: settings.claudeModel, key: key)
+                    }
+                    if let cleaned = cleanModelTitle(reply.title, app: app) {
+                        title = cleaned
+                        engine = "Claude"
+                        words = Array((reply.keywords.map { tidy($0) }.filter { !$0.isEmpty } + words).prefix(16))
+                    } else {
+                        note = "Claude's answer wasn't a usable name."
+                    }
+                } catch CaptureFailure.timedOut {
+                    note = "Claude took too long to answer."
+                } catch {
+                    note = error.localizedDescription
+                }
+            } else {
+                note = "Claude needs an API key in Settings."
             }
         }
         if title == nil, hasSomethingToSay(analysis), AppleIntelligence.status == .ready {
             let prompt = describe(analysis, app: app)
-            if let reply = try? await Deadline.run(12, "Naming with Apple Intelligence", {
-                try await AppleIntelligence.respond(to: prompt, instructions: AppleIntelligence.namingInstructions)
-            }), let cleaned = cleanModelTitle(reply, app: app) {
-                title = cleaned
-                engine = "Apple Intelligence"
+            do {
+                let reply = try await Deadline.run(15, "Apple Intelligence") {
+                    try await AppleIntelligence.suggestName(for: prompt)
+                }
+                if let cleaned = cleanModelTitle(reply, app: app) {
+                    title = cleaned
+                    engine = "Apple Intelligence"
+                } else {
+                    note = note ?? "Apple Intelligence's answer wasn't a usable name."
+                }
+            } catch CaptureFailure.timedOut {
+                note = note ?? "Apple Intelligence took too long to answer."
+            } catch {
+                note = note ?? "Apple Intelligence couldn't name it (\(error.localizedDescription))."
             }
         }
         if title == nil { title = localTitle(analysis) }
         // Nothing to read at all, but it's clearly a window of some app.
         if title == nil, app != nil { title = "Screenshot" }
         guard let title else { return nil }
-        return SmartName(title: title, app: app, keywords: words, text: String(analysis.text.prefix(4000)), engine: engine)
+        return SmartName(title: title, app: app, keywords: words, text: String(analysis.text.prefix(4000)), engine: engine,
+                         note: note)
     }
 
     static func hasSomethingToSay(_ analysis: SmartNameAnalysis) -> Bool {
@@ -479,7 +698,10 @@ enum SmartNamer {
             let note = analysis.source.share >= 0.5 ? "" : " (the screenshot shows only part of this window)"
             parts.append("Window title: \(window)\(note)")
         }
-        if let heading = headline(analysis.lines) { parts.append("Largest text: \(heading)") }
+        // Only a real heading is worth pointing out; in a table the "biggest" text is just a row.
+        if let heading = headline(analysis.lines, strongOnly: true) { parts.append("Heading: \(heading)") }
+        if let kind = documentKind(analysis.lines) { parts.append("It calls itself a \(kind).") }
+        if let subject = repeatedSubject(analysis.lines, minimum: 4) { parts.append("Name it keeps repeating: \(subject)") }
         let text = analysis.lines.map(\.text).joined(separator: "\n")
         if !text.isEmpty { parts.append("Text in the screenshot, top to bottom:\n\(String(text.prefix(1500)))") }
         if !analysis.labels.isEmpty { parts.append("Things seen in the picture: \(analysis.labels.joined(separator: ", "))") }
@@ -490,8 +712,7 @@ enum SmartNamer {
 
     /// A model's reply as a title, or nil when it isn't one (an apology, an empty line, a paragraph).
     static func cleanModelTitle(_ reply: String, app: String?) -> String? {
-        guard var line = reply.split(whereSeparator: \.isNewline).map(String.init)
-            .first(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) else { return nil }
+        guard var line = modelNameLine(reply) else { return nil }
         for prefix in ["name:", "title:", "file name:", "filename:", "screenshot name:"] where line.lowercased().hasPrefix(prefix) {
             line = String(line.dropFirst(prefix.count))
         }
@@ -506,7 +727,29 @@ enum SmartNamer {
         if let app, line.lowercased().hasSuffix(" in \(app.lowercased())") {
             line = String(line.dropLast(app.count + 4))
         }
-        return limit(line, to: 100)
+        return limit(calmCaps(line), to: 100)
+    }
+
+    /// The name in a model's reply: its "Name:" line when it answered "Kind: / About: / Name:", the two
+    /// joined when the name is missing, otherwise its first line.
+    static func modelNameLine(_ reply: String) -> String? {
+        let lines = reply.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        func value(_ label: String) -> String? {
+            for line in lines {
+                let plain = line.trimmingCharacters(in: CharacterSet(charactersIn: "*-•# "))
+                if plain.lowercased().hasPrefix(label + ":") {
+                    let rest = plain.dropFirst(label.count + 1).trimmingCharacters(in: CharacterSet(charactersIn: "* ").union(.whitespaces))
+                    return rest.isEmpty ? nil : rest
+                }
+            }
+            return nil
+        }
+        if let name = value("name") ?? value("file name") ?? value("title") { return name }
+        let kind = value("kind"), about = value("about")
+        if kind != nil || about != nil {
+            return [about, kind].compactMap { $0 }.joined(separator: " ")
+        }
+        return lines.first
     }
 
     /// "Quarterly plan (Notes) 2026-12-22 at 12.14.05": the title, the app unless the title says it, and the time.
@@ -625,11 +868,16 @@ enum AppleIntelligence {
     }
 
     static let namingInstructions = """
-        You name screenshot files so they are easy to find later by searching. Reply with only the name: \
-        3 to 8 words that say specifically what the screenshot shows, in the language of its text. \
-        Use specific words from the screenshot when there are some, such as names, titles, products, \
-        places, or order and invoice numbers. Don't include the app's name, a date, quotes, emoji, \
-        a file extension or a full stop.
+        You name screenshot files so they are easy to find later by searching. You get the text read from a \
+        screenshot, top to bottom, with the app and window it was taken in. Work out what kind of thing it shows \
+        (a price list, an invoice, a chat, an article, a web page, code, a form, a map, a photo, settings...) and \
+        what it is about (the product, company, person, place or project it names). Reply with exactly three lines:
+        Kind: the kind of thing, in 1 to 3 words
+        About: what it is about, in 1 to 5 words taken from the screenshot
+        Name: the file name, 3 to 8 words joining the two with the most specific words first, like \
+        "Galaxy S25 price list", "Stripe invoice 4821", "Chat with Priya about Goa trip" or \
+        "Flight to Mumbai boarding pass". Write it in the language of the screenshot. Don't put the app's name, \
+        a date, quotes, emoji, a file extension or a full stop in it.
         """
 
     static var status: Status {
@@ -662,12 +910,13 @@ enum AppleIntelligence {
         #endif
     }
 
-    static func respond(to prompt: String, instructions: String) async throws -> String {
+    /// Asks the on-device model for a name; the reply is "Kind: / About: / Name:" lines.
+    static func suggestName(for prompt: String) async throws -> String {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             // A new session each time: a session remembers earlier turns, and names shouldn't influence each other.
-            let session = LanguageModelSession(instructions: instructions)
-            let options = GenerationOptions(sampling: .greedy, maximumResponseTokens: 48)
+            let session = LanguageModelSession(instructions: namingInstructions)
+            let options = GenerationOptions(sampling: .greedy, maximumResponseTokens: 90)
             let response = try await session.respond(to: prompt, options: options)
             return response.content
         }
@@ -694,10 +943,13 @@ enum ClaudeNamer {
     }
 
     static let instructions = """
-        You name screenshot files so they are easy to find later by searching. Look at the screenshot and reply with:
-        title: 3 to 8 words that say specifically what it shows, in the language of its text. Use specific words \
-        from the screenshot when there are some, such as names, titles, products, places, or order and invoice numbers. \
-        Don't include the app's name, a date, quotes, emoji or a file extension.
+        You name screenshot files so they are easy to find later by searching. Look at the screenshot, work out what \
+        kind of thing it shows (a price list, an invoice, a chat, an article, code, a form, a map, a photo...) and what \
+        it is about (the product, company, person, place or project it names), and reply with:
+        title: 3 to 8 words joining the two, most specific words first, like "Galaxy S25 price list", "Stripe invoice \
+        4821" or "Chat with Priya about Goa trip", in the language of the screenshot. Use the screenshot's own words \
+        for names, products, places and order or invoice numbers. Don't include the app's name, a date, quotes, emoji \
+        or a file extension.
         keywords: up to 8 more words someone might search for to find this screenshot, not already in the title.
         """
 
@@ -865,11 +1117,28 @@ final class SmartNames: ObservableObject {
         var name: SmartName
     }
 
+    /// What happened to the last capture, for Settings.
+    struct Report: Equatable {
+        var fileName: String
+        var title: String?
+        var engine: String?
+        var seconds: Double
+        var note: String?
+    }
+
     /// By the URL each capture was first saved under.
     @Published private(set) var outcomes: [URL: Outcome] = [:]
     @Published private(set) var pending: Set<URL> = []
+    @Published private(set) var lastReport: Report?
     private var tasks: [URL: Task<Void, Never>] = [:]
+    private var started: [URL: Date] = [:]
+    /// Opened in an editor while being named: keeps its name for good.
     private var held: Set<URL> = []
+    /// Dragged into another app while being named: the new name waits until the drop is done.
+    private var dragged: [URL: Date] = [:]
+    private var deferred: [URL: (base: String, name: SmartName, seconds: Double)] = [:]
+    /// How long after a drag starts the file keeps its name (the app it's dropped on reads it by then).
+    var dragGrace: Double = 8
     /// Replaces the real namer (the self-test uses it to control timing).
     var namer: ((CGImage, CaptureSource, SmartNameSettings) async -> SmartName?)?
 
@@ -878,6 +1147,8 @@ final class SmartNames: ObservableObject {
     func resolve(_ url: URL) -> URL { outcomes[url]?.url ?? url }
     func name(for url: URL) -> SmartName? { outcomes[url]?.name }
     func isNaming(_ url: URL) -> Bool { pending.contains(url) }
+    /// True while the file may still get a new name (so an editor should wait for it).
+    func isSettling(_ url: URL) -> Bool { pending.contains(url) || deferred[url] != nil }
 
     /// Starts naming a capture that was just stored at `file` (the capture folder, or the history when it
     /// isn't saved). Returns false when smart names are off. `done` gets the file's final URL either way.
@@ -887,6 +1158,7 @@ final class SmartNames: ObservableObject {
         let settings = settings ?? SmartNameSettings.current
         guard settings.enabled else { return false }
         pending.insert(file)
+        started[file] = Date()
         let picture = SendableImage(image: image)
         let namer = self.namer
         tasks[file] = Task { [weak self] in
@@ -906,21 +1178,67 @@ final class SmartNames: ObservableObject {
                         keepDate: Bool, done: ((URL) -> Void)?) {
         pending.remove(file)
         tasks[file] = nil
+        let seconds = Date().timeIntervalSince(started.removeValue(forKey: file) ?? Date())
         let wasHeld = held.remove(file) != nil
         guard let name else {
+            dragged[file] = nil
+            record(file, name: nil, seconds: seconds, note: "Nothing in it could be read, so it kept its date name.")
             done?(file)
             return
         }
-        var final = file
-        if savedToFolder, !wasHeld {
-            if let renamed = SmartNamer.rename(file, to: SmartNamer.fileBase(name, date: date, keepDate: keepDate)) {
-                final = renamed
-            }
-        }
-        if FileManager.default.fileExists(atPath: final.path) { SmartNamer.tagForSpotlight(final, name) }
+        if FileManager.default.fileExists(atPath: file.path) { SmartNamer.tagForSpotlight(file, name) }
         if let historyID { CaptureHistory.shared.describe(historyID, name: name) }
+        outcomes[file] = Outcome(url: file, name: name)
+        let base = SmartNamer.fileBase(name, date: date, keepDate: keepDate)
+        if !savedToFolder {
+            record(file, name: name, seconds: seconds, note: name.note ?? "Kept in Capture History (saving to a folder is off).")
+            done?(file)
+            return
+        }
+        if wasHeld {
+            dragged[file] = nil
+            record(file, name: name, seconds: seconds, note: "It was opened in an editor while being named, so the file kept its date name.")
+            done?(file)
+            return
+        }
+        if dragged[file] != nil {
+            deferred[file] = (base, name, seconds)
+            record(file, name: name, seconds: seconds, note: "Renamed a few seconds after it was dragged into another app.")
+            done?(file)
+            Task { await self.renameAfterDrop(file) }
+            return
+        }
+        let final = SmartNamer.rename(file, to: base) ?? file
         outcomes[file] = Outcome(url: final, name: name)
+        let moved = final == file && file.deletingPathExtension().lastPathComponent != base
+        record(final, name: name, seconds: seconds, note: moved ? "The file had moved, so it couldn't be renamed." : name.note)
         done?(final)
+    }
+
+    /// Waits until no drag of `file` has started for `dragGrace` seconds, then gives it its new name.
+    private func renameAfterDrop(_ file: URL) async {
+        while let last = dragged[file] {
+            let wait = dragGrace - Date().timeIntervalSince(last)
+            if wait <= 0 { break }
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+        }
+        applyDeferred(file)
+    }
+
+    @discardableResult
+    private func applyDeferred(_ file: URL) -> URL {
+        dragged[file] = nil
+        guard let job = deferred.removeValue(forKey: file) else { return resolve(file) }
+        if held.remove(file) != nil { return file }
+        let final = SmartNamer.rename(file, to: job.base) ?? file
+        outcomes[file] = Outcome(url: final, name: job.name)
+        record(final, name: job.name, seconds: job.seconds, note: job.name.note)
+        return final
+    }
+
+    /// Notes what happened to a capture, for the line in Settings.
+    func record(_ url: URL, name: SmartName?, seconds: Double, note: String?) {
+        lastReport = Report(fileName: url.lastPathComponent, title: name?.title, engine: name?.engine, seconds: seconds, note: note)
     }
 
     /// The capture's file once its name is settled: waits up to `wait` seconds, then keeps the current
@@ -930,14 +1248,33 @@ final class SmartNames: ObservableObject {
             _ = try? await Deadline.run(wait, "Naming the capture") { await task.value }
             if pending.contains(url) { return hold(url) }
         }
+        if deferred[url] != nil {
+            // It was dragged a moment ago; the card's buttons only work once the drop is over, but give the
+            // other app a moment to read it, then rename it before it opens here.
+            if let last = dragged[url] {
+                let wait = min(3, 3 - Date().timeIntervalSince(last))
+                if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+            }
+            return applyDeferred(url)
+        }
         return resolve(url)
     }
 
-    /// Keeps the name the file has now (it's being dragged or opened); the title is still kept for search.
+    /// Keeps the name the file has now (it's being opened while it's named); the title is still kept for search.
     @discardableResult
     func hold(_ url: URL) -> URL {
-        if pending.contains(url) {
+        if pending.contains(url) || deferred[url] != nil {
             held.insert(url)
+            return url
+        }
+        return resolve(url)
+    }
+
+    /// A drag from the card: the file as it is now. While it's being named, the new name waits until the
+    /// drop has had time to finish, so the app it's dropped on can still read the file.
+    func dragging(_ url: URL) -> URL {
+        if pending.contains(url) || deferred[url] != nil {
+            dragged[url] = Date()
             return url
         }
         return resolve(url)
@@ -1109,12 +1446,18 @@ final class SystemScreenshotWatcher {
         guard let image = try? ImageConverter.loadCGImage(url) else { return }
         let settings = settingsOverride ?? SmartNameSettings.current
         guard settings.enabled else { return }
+        let begin = Date()
         let source = Self.source(of: url)
-        guard let name = await SmartNamer.name(image, source: source, settings: settings) else { return }
+        guard let name = await SmartNamer.name(image, source: source, settings: settings) else {
+            SmartNames.shared.record(url, name: nil, seconds: Date().timeIntervalSince(begin),
+                                     note: "Nothing in it could be read, so it kept its name.")
+            return
+        }
         let date = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
         guard let renamed = SmartNamer.rename(url, to: SmartNamer.fileBase(name, date: date, keepDate: settings.keepDate)) else { return }
         known.insert(renamed.path)
         SmartNamer.tagForSpotlight(renamed, name)
+        SmartNames.shared.record(renamed, name: name, seconds: Date().timeIntervalSince(begin), note: name.note)
         onNamed?(renamed)
     }
 

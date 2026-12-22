@@ -8,7 +8,7 @@ import SwiftUI
 // MARK: - Pictures for the tests and the window pictures
 
 extension SampleArt {
-    private static func rgbCanvas(_ width: Int, _ height: Int) -> CGContext? {
+    static func rgbCanvas(_ width: Int, _ height: Int) -> CGContext? {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         return CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                          space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
@@ -30,11 +30,11 @@ extension SampleArt {
     }
 
     /// A rectangle given from the top-left, as CoreGraphics (bottom-left) coordinates.
-    private static func box(_ ctx: CGContext, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect {
+    static func box(_ ctx: CGContext, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect {
         CGRect(x: x, y: CGFloat(ctx.height) - y - h, width: w, height: h)
     }
 
-    private static func fill(_ ctx: CGContext, _ hex: UInt32, _ rect: CGRect, radius: CGFloat = 0) {
+    static func fill(_ ctx: CGContext, _ hex: UInt32, _ rect: CGRect, radius: CGFloat = 0) {
         ctx.setFillColor(RGBAColor(hex: hex).cgColor)
         if radius > 0 {
             ctx.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))

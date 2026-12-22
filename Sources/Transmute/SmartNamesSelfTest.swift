@@ -176,9 +176,12 @@ extension SelfTest {
             return [renamed]
         }
 
-        await check("Smart names: an editor waits for the name; a dragged file keeps its name") {
+        await check("Smart names: an editor waits for the name; a dragged file is renamed once it's dropped") {
             let names = SmartNames.shared
-            defer { names.namer = nil }
+            defer {
+                names.namer = nil
+                names.dragGrace = 8
+            }
             guard let image = SampleArt.solid(0x8B5CF6, width: 200, height: 120) else { throw ConversionError("art") }
             names.namer = { _, _, _ in
                 try? await Task.sleep(nanoseconds: 500_000_000)
@@ -190,13 +193,35 @@ extension SelfTest {
             guard opened.lastPathComponent == "Slow name (Notes) \(stamp).png", FileManager.default.fileExists(atPath: opened.path) else {
                 throw ConversionError("editor got \(opened.lastPathComponent)")
             }
+            // Dragged while it's being named: the app it's dropped on gets the file as it is, and the new
+            // name follows once the drop has had time to finish.
+            names.dragGrace = 1
             let dragged = try writePNG(image, "\(CaptureFiles.baseName(date: date.addingTimeInterval(2))).png")
-            names.start(image: image, file: dragged, savedToFolder: true, historyID: nil, source: .none, date: date, settings: settings)
-            guard names.hold(dragged) == dragged else { throw ConversionError("hold moved it") }
+            names.start(image: image, file: dragged, savedToFolder: true, historyID: nil, source: .none,
+                        date: date.addingTimeInterval(2), settings: settings)
+            guard names.dragging(dragged) == dragged else { throw ConversionError("the drag didn't get the file as it is") }
             await names.waitForAll()
             guard names.resolve(dragged) == dragged, FileManager.default.fileExists(atPath: dragged.path),
                   names.name(for: dragged)?.title == "Slow name" else {
-                throw ConversionError("dragged file was renamed to \(names.resolve(dragged).lastPathComponent)")
+                throw ConversionError("renamed during the drop: \(names.resolve(dragged).lastPathComponent)")
+            }
+            guard await waitUntil(5, { names.resolve(dragged) != dragged }) else { throw ConversionError("never renamed after the drop") }
+            let after = names.resolve(dragged)
+            guard after.lastPathComponent.hasPrefix("Slow name (Notes) "), FileManager.default.fileExists(atPath: after.path),
+                  !FileManager.default.fileExists(atPath: dragged.path) else {
+                throw ConversionError("after the drop: \(after.lastPathComponent)")
+            }
+            // Dragged, then opened in an editor from the card: renamed first, then opened.
+            names.dragGrace = 60
+            let thenEdited = try writePNG(image, "\(CaptureFiles.baseName(date: date.addingTimeInterval(4))).png")
+            names.start(image: image, file: thenEdited, savedToFolder: true, historyID: nil, source: .none,
+                        date: date.addingTimeInterval(4), settings: settings)
+            _ = names.dragging(thenEdited)
+            await names.waitForAll()
+            let edited = await names.settled(thenEdited)
+            guard edited != thenEdited, edited.lastPathComponent.hasPrefix("Slow name (Notes) "),
+                  FileManager.default.fileExists(atPath: edited.path) else {
+                throw ConversionError("editor after a drag got \(edited.lastPathComponent)")
             }
             // Too slow: the editor opens the file as it is, and it isn't renamed under it afterwards.
             names.namer = { _, _, _ in
@@ -210,10 +235,91 @@ extension SelfTest {
             guard early == slow, FileManager.default.fileExists(atPath: slow.path) else {
                 throw ConversionError("slow file moved to \(names.resolve(slow).lastPathComponent)")
             }
+            guard let report = names.lastReport, report.note?.contains("editor") == true else {
+                throw ConversionError("Settings' last-capture line: \(String(describing: names.lastReport))")
+            }
             // Off in Settings: nothing happens.
             let off = SmartNameSettings(enabled: false)
             guard !names.start(image: image, file: slow, savedToFolder: true, historyID: nil, source: .none, settings: off) else {
                 throw ConversionError("named while off")
+            }
+            return []
+        }
+
+        await check("Smart names: meaningless window titles are ignored, capitals calmed, model replies read") {
+            for placeholder in ["98A6C213-5050-4065-8F6A-DD72EFCC054F.png", "IMG_2041.HEIC", "Screenshot 2026-12-22 at 10.00.00.png",
+                                "Spinform 2026-12-22 at 14.45.10", "image (3).png", "PXL_20261222_101010123.jpg",
+                                "d41d8cd98f00b204e9800998ecf8427e", "Untitled 3", "2027-01-04"] where !SmartNamer.isPlaceholderName(placeholder) {
+                throw ConversionError("“\(placeholder)” counted as a real title")
+            }
+            for real in ["Quarterly plan.png", "README.md", "Budget 2027", "Photos", "Invoice 4821"] where SmartNamer.isPlaceholderName(real) {
+                throw ConversionError("“\(real)” counted as a placeholder")
+            }
+            try expect(SmartNamer.cleanTitle("98A6C213-5050-4065-8F6A-DD72EFCC054F.png", app: "Preview"), nil, "UUID file name")
+            try expect(SmartNamer.cleanTitle("Team offsite.heic", app: "Preview"), "Team offsite", "picture extension")
+            try expect(SmartNamer.calmCaps("PLEASE RECORD UNBOXING VIDEO"), "Please record unboxing video", "capitals")
+            try expect(SmartNamer.calmCaps("NO VIDEO = NO CLAIM"), "No video = no claim", "small words")
+            try expect(SmartNamer.calmCaps("USB CABLE GUIDE"), "USB cable guide", "acronym")
+            try expect(SmartNamer.calmCaps("Q4 REVENUE"), "Q4 revenue", "code")
+            try expect(SmartNamer.calmCaps("Invoice 4821"), "Invoice 4821", "normal text")
+            try expect(SmartNamer.cleanModelTitle("Kind: price list\nAbout: Mahindra XEV 9e\nName: Mahindra XEV 9e price list", app: "Preview"),
+                       "Mahindra XEV 9e price list", "three-line reply")
+            try expect(SmartNamer.cleanModelTitle("**Kind:** invoice\n**About:** Stripe", app: nil), "Stripe invoice", "no name line")
+            try expect(SmartNamer.cleanModelTitle("BOARDING PASS FOR FLIGHT 6E 204", app: nil), "Boarding pass for flight 6E 204", "shouting")
+            return []
+        }
+
+        await check("Smart names: a price list is named by what it is and what it's for, not its first row") {
+            // Text as Vision reads the screenshot from the report: a logo, the dealer's details in small print,
+            // "Price list w.e.f." and a table whose every row starts with the model.
+            func piece(_ text: String, top: Double, height: Double, left: Double = 0.05, width: Double = 0.3) -> TextPiece {
+                TextPiece(text: text, box: CGRect(x: left, y: 1 - top - height, width: width, height: height))
+            }
+            var lines = [piece("ELECTRIC ORIGIN SUVs", top: 0.11, height: 0.012),
+                         piece("mahindra", top: 0.155, height: 0.024, width: 0.08),
+                         piece("NBS INTERNATIONAL LTD", top: 0.11, height: 0.008, left: 0.8, width: 0.1),
+                         piece("10, Stone Building, Opp Chowpatty Sea Face, Charni Road, Mumbai 400007", top: 0.13, height: 0.008, left: 0.6, width: 0.35),
+                         piece("Price list w.e.f. 08.09.2025", top: 0.19, height: 0.007, left: 0.88, width: 0.06),
+                         piece("MODEL NAME", top: 0.235, height: 0.011), piece("XEV9e", top: 0.235, height: 0.011, left: 0.22, width: 0.04),
+                         piece("Model & Variant", top: 0.33, height: 0.011),
+                         piece("On Road Price - Individual", top: 0.29, height: 0.011, left: 0.5, width: 0.2)]
+            for (index, variant) in ["One B59 R19 NCH", "One B59 R19 C7", "Two B59 R19 NCH", "Two B59 R19 C7",
+                                     "Three Select B59 R19 NCH", "THREE B79 R19 NCH"].enumerated() {
+                lines.append(piece("XEV 9e \(variant)", top: 0.41 + Double(index) * 0.035, height: 0.0115))
+                lines.append(piece("\(2_190_001 + index * 50_000)", top: 0.41 + Double(index) * 0.035, height: 0.0105, left: 0.22, width: 0.05))
+            }
+            try expect(SmartNamer.documentKind(lines), "price list", "kind")
+            try expect(SmartNamer.repeatedSubject(lines), "XEV 9e", "subject")
+            try expect(SmartNamer.documentTitle(lines), "Mahindra XEV 9e price list", "document title")
+            let analysis = SmartNameAnalysis(lines: lines, source: CaptureSource(app: "Preview", windowTitle: "PriceList.pdf", fill: 0.9, share: 0.6))
+            try expect(SmartNamer.localTitle(analysis), "Mahindra XEV 9e price list", "local title")
+            let prompt = SmartNamer.describe(analysis, app: "Preview")
+            guard prompt.contains("price list"), prompt.contains("XEV 9e"), !prompt.contains("Heading: XEV") else {
+                throw ConversionError("prompt: \(prompt.prefix(400))")
+            }
+            // A chat that mentions a report isn't a report; a "Menu" button isn't a menu.
+            let chat = [piece("Can you send me the report by Friday?", top: 0.3, height: 0.012),
+                        piece("Menu", top: 0.05, height: 0.012), piece("Report a problem", top: 0.9, height: 0.012)]
+            try expect(SmartNamer.documentKind(chat), nil, "chat")
+            return []
+        }
+
+        await check("Smart names: real pictures of a poster and a price list get the right names") {
+            guard let poster = SampleArt.poster(), let priceList = SampleArt.priceList() else { throw ConversionError("art") }
+            let viewer = CaptureSource(app: "Preview", windowTitle: "98A6C213-5050-4065-8F6A-DD72EFCC054F.png", fill: 1, share: 1)
+            guard let posterName = await SmartNamer.name(poster, source: viewer, settings: settings) else { throw ConversionError("poster: no name") }
+            let area = CaptureSource(app: "Preview", windowTitle: "98A6C213-5050-4065-8F6A-DD72EFCC054F.png", fill: 0.9, share: 0.4)
+            guard let listName = await SmartNamer.name(priceList, source: area, settings: settings) else { throw ConversionError("price list: no name") }
+            print("      → \(SmartNamer.fileBase(posterName, date: date, keepDate: true)) (\(posterName.engine))")
+            print("      → \(SmartNamer.fileBase(listName, date: date, keepDate: true)) (\(listName.engine))")
+            if posterName.engine == "Screen text" {
+                try expect(posterName.title, "Please record unboxing video", "poster")
+            } else if posterName.title.contains("98A6C213") {
+                throw ConversionError("poster named after the file: \(posterName.title)")
+            }
+            let lower = listName.title.lowercased()
+            guard lower.contains("price list"), lower.contains("xev"), !lower.contains("b59") else {
+                throw ConversionError("price list named “\(listName.title)”")
             }
             return []
         }
@@ -295,7 +401,11 @@ extension SelfTest {
 
 extension Snapshots {
     static func smartNameShots(suffix: String, output: URL, art: URL) async {
-        await shoot("settings-smart-names-\(suffix)", output, size: CGSize(width: 520, height: 470), wait: 1.5) {
+        SmartNames.shared.record(URL(fileURLWithPath: "/tmp/Mahindra XEV 9e price list (Preview) 2026-12-22 at 14.50.39.png"),
+                                 name: SmartName(title: "Mahindra XEV 9e price list", app: "Preview", keywords: [], text: "",
+                                                 engine: "Apple Intelligence"),
+                                 seconds: 1.4, note: nil)
+        await shoot("settings-smart-names-\(suffix)", output, size: CGSize(width: 520, height: 520), wait: 1.5) {
             Form { SmartNamesSection(statusOverride: .ready) }
                 .formStyle(.grouped)
                 .tint(Theme.accent)
@@ -343,5 +453,71 @@ extension Snapshots {
         await shoot("history-search-\(suffix)", output, size: CGSize(width: 860, height: 560), wait: 2.5) {
             HistoryView(history: history, query: "plan")
         }
+    }
+}
+
+// MARK: - Pictures for the naming checks
+
+extension SampleArt {
+    /// A notice card with a big heading over two lines, like a printed insert.
+    static func poster(width: Int = 1300, height: Int = 900) -> CGImage? {
+        guard let ctx = rgbCanvas(width, height) else { return nil }
+        let w = CGFloat(width), h = CGFloat(height)
+        fill(ctx, 0xF3EFE9, CGRect(x: 0, y: 0, width: w, height: h))
+        fill(ctx, 0x111111, box(ctx, 40, 40, w - 80, 300), radius: 24)
+        fill(ctx, 0xC8B49A, box(ctx, 80, 40, 220, 280))
+        drawText("IMPORTANT", in: ctx, x: 102, top: 250, size: 30, color: 0x111111, bold: true)
+        drawText("PLEASE RECORD", in: ctx, x: 340, top: 72, size: 76, color: 0xFFFFFF, bold: true)
+        drawText("UNBOXING VIDEO", in: ctx, x: 340, top: 160, size: 76, color: 0xFFFFFF, bold: true)
+        drawText("FOR YOUR PROTECTION & OURS", in: ctx, x: 342, top: 272, size: 26, color: 0xC8B49A, bold: true)
+        let rows = [("RECORD FULL UNBOXING VIDEO", "Record from the moment you receive the package"),
+                    ("SHOW CLEARLY", "Make sure the shipping label and every side of the box can be seen"),
+                    ("REQUIRED FOR ANY CLAIM", "This video is needed for any return or exchange")]
+        for (index, row) in rows.enumerated() {
+            let top = 390 + CGFloat(index) * 120
+            fill(ctx, 0x111111, box(ctx, 90, top, 70, 70), radius: 35)
+            drawText(row.0, in: ctx, x: 190, top: top, size: 28, color: 0x111111, bold: true)
+            drawText(row.1, in: ctx, x: 190, top: top + 40, size: 22, color: 0x333333)
+        }
+        drawText("Thank you for choosing", in: ctx, x: 860, top: 470, size: 24, color: 0x222222)
+        drawText("THENOVO", in: ctx, x: 860, top: 510, size: 24, color: 0x222222, bold: true)
+        return ctx.makeImage()
+    }
+
+    /// A dealer's price list: a logo, small print, and a table whose rows all start with the model.
+    static func priceList(width: Int = 1600, height: Int = 980) -> CGImage? {
+        guard let ctx = rgbCanvas(width, height) else { return nil }
+        let w = CGFloat(width), h = CGFloat(height)
+        fill(ctx, 0xFFFFFF, CGRect(x: 0, y: 0, width: w, height: h))
+        drawText("ELECTRIC ORIGIN SUVs", in: ctx, x: 150, top: 60, size: 18, color: 0x222222)
+        drawText("mahindra", in: ctx, x: 175, top: 100, size: 34, color: 0x111111, bold: true)
+        drawText("NBS INTERNATIONAL LTD", in: ctx, x: 1330, top: 50, size: 13, color: 0x111111, bold: true)
+        drawText("10, Stone Building, Opp Chowpatty Sea Face, Charni Road, Mumbai 400007", in: ctx, x: 900, top: 75, size: 13, color: 0x111111)
+        drawText("S.V Road & Juhu Lane Junction, Andheri West, Mumbai 400058", in: ctx, x: 1000, top: 98, size: 13, color: 0x111111)
+        drawText("Price list w.e.f. 08.09.2025", in: ctx, x: 1300, top: 140, size: 15, color: 0x111111, bold: true)
+        fill(ctx, 0x111111, box(ctx, 60, 190, 250, 30))
+        drawText("MODEL NAME", in: ctx, x: 120, top: 195, size: 16, color: 0xFFFFFF, bold: true)
+        drawText("XEV9e", in: ctx, x: 360, top: 195, size: 16, color: 0x111111, bold: true)
+        drawText("STATE", in: ctx, x: 560, top: 195, size: 16, color: 0x111111, bold: true)
+        drawText("Maharashtra", in: ctx, x: 680, top: 195, size: 16, color: 0x111111)
+        let headers = ["Model & Variant", "Ex-showroom", "TCS", "Insurance", "Accessories", "On Road Price"]
+        let columns: [CGFloat] = [60, 420, 600, 740, 920, 1120]
+        fill(ctx, 0x111111, box(ctx, 60, 250, w - 120, 40))
+        for (index, header) in headers.enumerated() {
+            drawText(header, in: ctx, x: columns[index] + 6, top: 258, size: 16, color: 0xFFFFFF, bold: true)
+        }
+        let variants = ["One B59 R19 NCH", "One B59 R19 C7", "One B59 R19 C11", "Two B59 R19 NCH", "Two B59 R19 C7",
+                        "Two B59 R19 C11", "Three Select B59 R19 NCH", "Three Select B59 R19 C7", "THREE B79 R19 NCH",
+                        "THREE B79 R19 C7", "THREE B79 R19 C11", "TWO B79 R19 NCH"]
+        for (index, variant) in variants.enumerated() {
+            let top = 310 + CGFloat(index) * 50
+            if index % 2 == 1 { fill(ctx, 0xF1F1F1, box(ctx, 60, top - 10, w - 120, 50)) }
+            drawText("XEV 9e \(variant)", in: ctx, x: 66, top: top, size: 16, color: 0x111111, bold: true)
+            let base = 2_190_001 + index * 50_000
+            for (column, value) in [base, base / 100, base / 15, 30_000, base + base / 9].enumerated() {
+                drawText("\(value)", in: ctx, x: columns[column + 1] + 20, top: top, size: 16, color: 0x111111, bold: true)
+            }
+        }
+        return ctx.makeImage()
     }
 }

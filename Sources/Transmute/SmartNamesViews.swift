@@ -11,6 +11,7 @@ struct SmartNamesSection: View {
     @State private var keyDraft = ""
     @State private var keyLoaded = false
     @State private var keyStatus: KeyStatus = .unknown
+    @ObservedObject private var names = SmartNames.shared
     /// For the window pictures: how Apple Intelligence shows up, without asking this Mac.
     var statusOverride: AppleIntelligence.Status?
 
@@ -26,6 +27,16 @@ struct SmartNamesSection: View {
                 .font(Theme.Fonts.caption.monospaced())
                 .foregroundStyle(Theme.textSecondary)
                 .textSelection(.enabled)
+            if let report = names.lastReport {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Last capture: \(report.fileName)")
+                        .font(Theme.Fonts.caption.monospaced())
+                        .textSelection(.enabled)
+                    Text(detail(of: report))
+                        .font(Theme.Fonts.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            }
             Group {
                 Picker("Names come from", selection: $engine) {
                     ForEach(SmartNameEngine.allCases) { Text($0.label).tag($0.rawValue) }
@@ -53,6 +64,20 @@ struct SmartNamesSection: View {
     }
 
     private var status: AppleIntelligence.Status { statusOverride ?? AppleIntelligence.status }
+
+    /// "Named by Apple Intelligence in 1.4 s." and, when something didn't work, why.
+    private func detail(of report: SmartNames.Report) -> String {
+        let time = String(format: "%.1f", report.seconds)
+        var text: String
+        switch report.engine {
+        case "Apple Intelligence": text = "Named by Apple Intelligence in \(time) s."
+        case "Claude": text = "Named by Claude in \(time) s."
+        case .some: text = "Named from the screen's text and the window's title in \(time) s."
+        case nil: text = "Not renamed."
+        }
+        if let note = report.note { text += " " + note }
+        return text
+    }
 
     private var statusText: String {
         switch status {
