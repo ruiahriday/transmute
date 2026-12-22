@@ -1,0 +1,40 @@
+Xcodes on this runner:
+/Applications/Xcode_16.0.0.app
+/Applications/Xcode_16.0.app
+/Applications/Xcode_16.1.0.app
+/Applications/Xcode_16.1.app
+/Applications/Xcode_16.2.0.app
+/Applications/Xcode_16.2.app
+/Applications/Xcode_16.3.0.app
+/Applications/Xcode_16.3.app
+/Applications/Xcode_16.4.0.app
+/Applications/Xcode_16.4.app
+/Applications/Xcode_16.app
+/Applications/Xcode_26.0.1.app
+/Applications/Xcode_26.0.app
+/Applications/Xcode_26.1.1.app
+/Applications/Xcode_26.1.app
+/Applications/Xcode_26.2.0.app
+/Applications/Xcode_26.2.app
+/Applications/Xcode_26.3.0.app
+/Applications/Xcode_26.3.app
+/Applications/Xcode.app
+Using: /Applications/Xcode_26.3.app/Contents/Developer
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
+Xcode 26.3
+Build version 17C529
+swift-driver version: 1.127.15 Apple Swift version 6.2.4 (swiftlang-6.2.4.1.4 clang-1700.6.4.2)
+Target: arm64-apple-macosx15.0
+macOS SDK 26.2
+Load command 19
+          cmd LC_LOAD_WEAK_DYLIB
+      cmdsize 112
+         name /System/Library/Frameworks/FoundationModels.framework/Versions/A/FoundationModels (offset 24)
+--
+Load command 19
+          cmd LC_LOAD_WEAK_DYLIB
+      cmdsize 112
+         name /System/Library/Frameworks/FoundationModels.framework/Versions/A/FoundationModels (offset 24)
+FoundationModels is weakly linked

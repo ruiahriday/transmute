@@ -1,0 +1,390 @@
+==> Apple Intelligence: built in (SDK 26.2)
+==> Compiling (release)…
+0%: Compute target dependency graph
+Building targets in dependency order
+Target dependency graph (2 targets)
+0%: Gather provisioning inputs
+0%: Create build description
+0%: Discovering version info for clang
+0%: Discovering version info for swiftc
+0%: Discovering version info for ld
+Build description signature: ce934326d1316ce8798154022734df9a
+
+Build description path: /Users/runner/work/transmute/transmute/.build/apple/Intermediates.noindex/XCBuildData/ce934326d1316ce8798154022734df9a.xcbuilddata
+
+0%: Create build directory $(TARGET_BUILD_DIR)
+0%: Create build directory $(OBJROOT)
+0%: Build stat cache for /Applications/Xcode_26.3.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk
+0%: Create build directory $(TARGET_BUILD_DIR)/Release
+0%: Create build directory $(OBJROOT)/SwiftExplicitPrecompiledModules
+0%: Create build directory $(OBJROOT)/ExplicitPrecompiledModules
+0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
+0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
+0%: Write Transmute.DependencyMetadataFileList
+0%: Write Transmute.DependencyStaticMetadataFileList
+0%: Write Transmute_const_extract_protocols.json (x86_64)
+0%: Write Transmute.SwiftFileList (x86_64)
+0%: Write Transmute.LinkFileList (x86_64)
+0%: Write Transmute-OutputFileMap.json (x86_64)
+0%: Write Transmute_const_extract_protocols.json (arm64)
+0%: Write Transmute.SwiftFileList (arm64)
+0%: Write Transmute.LinkFileList (arm64)
+0%: Write Transmute-OutputFileMap.json (arm64)
+51%: Planning Swift module Transmute (arm64)
+51%: Planning Swift module Transmute (x86_64)
+53%: Compile Transmute (arm64)
+53%: Compiling Clang module _AvailabilityInternal
+53%: Compiling Clang module _Builtin_float
+53%: Compiling Clang module ptrauth
+15%: Compiling Clang module _Builtin_stdbool
+15%: Compiling Clang module DeveloperToolsSupport
+15%: Compiling Clang module _Builtin_stddef
+15%: Compiling Clang module ptrauth
+12%: Compiling Clang module SwiftShims
+12%: Compiling Clang module _SwiftConcurrencyShims
+12%: Compiling Clang module _Builtin_stddef
+12%: Compiling Clang module SwiftShims
+12%: Compiling Clang module _SwiftConcurrencyShims
+12%: Compiling Clang module ptrcheck
+15%: Compiling Clang module _Builtin_float
+15%: Compiling Clang module _AvailabilityInternal
+15%: Compiling Clang module _Builtin_stdarg
+15%: Compiling Clang module ptrcheck
+15%: Compiling Clang module _Builtin_stdarg
+15%: Compiling Clang module _DarwinFoundation1
+15%: Compiling Clang module _Builtin_stdbool
+18%: Compiling Clang module _DarwinFoundation1
+18%: Compiling Clang module DeveloperToolsSupport
+18%: Compile Transmute (x86_64)
+18%: Compiling Clang module _Builtin_limits
+18%: Compiling Clang module _DarwinFoundation2
+20%: Compiling Clang module _DarwinFoundation2
+20%: Compiling Clang module _Builtin_limits
+20%: Compiling Clang module ExtensionFoundation
+20%: Compiling Clang module ExtensionFoundation
+22%: Compiling Clang module _Builtin_tgmath
+22%: Compiling Clang module sys_types
+22%: Compiling Clang module sys_types
+22%: Compiling Clang module _Builtin_tgmath
+22%: Compiling Clang module _Builtin_stdint
+22%: Compiling Clang module _Builtin_stdint
+25%: Compiling Clang module _Builtin_stdatomic
+25%: Compiling Clang module OpenGL
+25%: Compiling Clang module _Builtin_intrinsics
+25%: Compiling Clang module _Builtin_stdatomic
+25%: Compiling Clang module OpenGL
+25%: Compiling Clang module libDER
+27%: Compiling Clang module libDER
+27%: Compiling Clang module _DarwinFoundation3
+27%: Compiling Clang module simd
+29%: Compiling Clang module _DarwinFoundation3
+29%: Compiling Clang module _Builtin_intrinsics
+29%: Compiling Clang module _Builtin_inttypes
+30%: Compiling Clang module _Builtin_inttypes
+30%: Compiling Clang module Darwin
+30%: Compiling Clang module Darwin
+32%: Compiling Clang module simd
+32%: Compiling Clang module Spatial
+32%: Compiling Clang module libkern
+33%: Compiling Clang module MachO
+33%: Compiling Clang module CUPS
+33%: Compiling Clang module CUPS
+34%: Compiling Clang module ObjectiveC
+34%: Compiling Clang module libkern
+34%: Compiling Clang module Spatial
+36%: Compiling Clang module MachO
+36%: Compiling Clang module launch
+36%: Compiling Clang module os_object
+36%: Compiling Clang module launch
+36%: Compiling Clang module ObjectiveC
+38%: Compiling Clang module os_workgroup
+38%: Compiling Clang module Dispatch
+38%: Compiling Clang module os_object
+40%: Compiling Clang module os_workgroup
+40%: Compiling Clang module CoreFoundation
+40%: Compiling Clang module dnssd
+40%: Compiling Clang module XPC
+40%: Compiling Clang module Dispatch
+42%: Compiling Clang module os
+42%: Compiling Clang module IOKit
+42%: Compiling Clang module Security
+42%: Compiling Clang module XPC
+42%: Compiling Clang module dnssd
+44%: Compiling Clang module os
+44%: Compiling Clang module CFNetwork
+45%: Compiling Clang module CoreFoundation
+45%: Compiling Clang module ColorSync
+45%: Compiling Clang module CoreGraphics
+46%: Compiling Clang module DiskArbitration
+46%: Compiling Clang module CoreAudioTypes
+47%: Compiling Clang module CoreServices
+47%: Compiling Clang module ColorSync
+47%: Compiling Clang module IOKit
+47%: Compiling Clang module CoreText
+49%: Compiling Clang module Security
+49%: Compiling Clang module CoreAudioTypes
+50%: Compiling Clang module Foundation
+50%: Compiling Clang module CoreGraphics
+50%: Compiling Clang module DiskArbitration
+51%: Compiling Clang module ImageIO
+51%: Compiling Clang module CFNetwork
+52%: Compiling Clang module CoreText
+52%: Compiling Clang module ImageIO
+52%: Compiling Clang module CoreServices
+53%: Compiling Clang module LocalAuthentication
+53%: Compiling Clang module CoreData
+53%: Compiling Clang module Accessibility
+55%: Compiling Clang module CoreMIDI
+55%: Compiling Clang module ServiceManagement
+55%: Compiling Clang module CoreAudio
+56%: Compiling Clang module CoreTransferable
+56%: Compiling Clang module DataDetection
+56%: Compiling Clang module Foundation
+56%: Compiling Clang module BackgroundAssets
+56%: Compiling Clang module Symbols
+56%: Compiling Clang module Network
+59%: Compiling Clang module OSLog
+59%: Compiling Clang module IOSurface
+59%: Compiling Clang module ApplicationServices
+60%: Compiling Clang module UniformTypeIdentifiers
+60%: Compiling Clang module Metal
+60%: Compiling Clang module QuickLookThumbnailing
+62%: Compiling Clang module QuickLook
+62%: Compiling Clang module Carbon
+62%: Compiling Clang module CoreTransferable
+63%: Compiling Clang module OSLog
+63%: Compiling Clang module DataDetection
+63%: Compiling Clang module ApplicationServices
+64%: Compiling Clang module CoreVideo
+64%: Compiling Clang module CoreMIDI
+65%: Compiling Clang module CoreAudio
+65%: Compiling Clang module Accelerate
+65%: Compiling Clang module CoreImage
+67%: Compiling Clang module QuickLook
+67%: Compiling Clang module Symbols
+68%: Compiling Clang module LocalAuthentication
+68%: Compiling Clang module QuartzCore
+69%: Compiling Clang module CoreMedia
+69%: Compiling Clang module Network
+69%: Compiling Clang module SwiftUICore
+69%: Compiling Clang module IOSurface
+69%: Compiling Clang module VideoToolbox
+71%: Compiling Clang module CoreML
+71%: Compiling Clang module AudioToolbox
+72%: Compiling Clang module CoreData
+72%: Compiling Clang module Vision
+73%: Compiling Clang module UniformTypeIdentifiers
+73%: Compiling Clang module AVFAudio
+73%: Compiling Clang module MediaToolbox
+73%: Compiling Clang module AppKit
+74%: Compiling Clang module Accessibility
+74%: Compiling Clang module QuickLookThumbnailing
+74%: Compiling Clang module AVFoundation
+76%: Compiling Clang module BackgroundAssets
+76%: Compiling Clang module Carbon
+76%: Compiling Clang module ServiceManagement
+77%: Compiling Clang module AudioToolbox
+77%: Compiling Clang module Metal
+78%: Compiling Clang module CoreVideo
+79%: Compiling Clang module Accelerate
+79%: Compiling Clang module CoreMedia
+79%: Compiling Clang module QuartzCore
+79%: Compiling Clang module ScreenCaptureKit
+80%: Compiling Clang module MediaToolbox
+80%: Compiling Clang module AVFAudio
+80%: Compiling Clang module CoreML
+82%: Compiling Clang module VideoToolbox
+82%: Compiling Clang module Vision
+82%: Compiling Clang module AVFoundation
+83%: Compiling Clang module SwiftUI
+83%: Compiling Clang module Cocoa
+83%: Compiling Clang module SwiftUICore
+85%: Compiling Clang module PDFKit
+85%: Compiling Clang module AVKit
+85%: Compiling Clang module ImageCaptureCore
+86%: Compiling Clang module QuickLookUI
+86%: Compiling Clang module CoreImage
+86%: Compiling Clang module Quartz
+88%: Compiling AnnotateExtras.swift, App.swift, AudioEditor.swift, Automation.swift, BackgroundTool.swift, CaptureChooser.swift, CaptureCoordinator.swift, CaptureHistory.swift, CaptureOverlay.swift, CaptureSelfTest.swift, CaptureSelfTest2.swift, CaptureSelfTest3.swift, CaptureSupport.swift, CaptureViews.swift, ContentView.swift, DocumentTools.swift, DragWheel.swift, Engine.swift, Feedback.swift, FloatingShelf.swift, Formats.swift, FrameTool.swift, Hotkeys.swift, ImageConverter.swift, ImageEditor.swift, JobQueue.swift, MediaConverter.swift, MetadataEditor.swift, OfficeConverter.swift, PinWindow.swift, QuickAccess.swift, ScreenRecorder.swift, ScrollCapture.swift, SelfTest.swift, ShareLinks.swift, Shell.swift, SmartNames.swift, SmartNamesSelfTest.swift, SmartNamesViews.swift, Snapshots.swift, Studio.swift, TextRecognition.swift, Theme.swift, VideoEditor.swift, WheelEditor.swift, WheelLayout.swift
+88%: Compiling Clang module AppKit
+88%: Compile 46 Swift source files (x86_64)
+88%: Compiling Clang module Cocoa
+88%: Compiling Clang module SwiftUI
+88%: Compiling Clang module ScreenCaptureKit
+88%: Compiling Clang module ImageCaptureCore
+88%: Compiling Clang module AVKit
+90%: Compiling Clang module PDFKit
+90%: Compiling Clang module QuickLookUI
+92%: Compiling Clang module Quartz
+92%: Compiling AnnotateExtras.swift, App.swift, AudioEditor.swift, Automation.swift, BackgroundTool.swift, CaptureChooser.swift, CaptureCoordinator.swift, CaptureHistory.swift, CaptureOverlay.swift, CaptureSelfTest.swift, CaptureSelfTest2.swift, CaptureSelfTest3.swift, CaptureSupport.swift, CaptureViews.swift, ContentView.swift, DocumentTools.swift, DragWheel.swift, Engine.swift, Feedback.swift, FloatingShelf.swift, Formats.swift, FrameTool.swift, Hotkeys.swift, ImageConverter.swift, ImageEditor.swift, JobQueue.swift, MediaConverter.swift, MetadataEditor.swift, OfficeConverter.swift, PinWindow.swift, QuickAccess.swift, ScreenRecorder.swift, ScrollCapture.swift, SelfTest.swift, ShareLinks.swift, Shell.swift, SmartNames.swift, SmartNamesSelfTest.swift, SmartNamesViews.swift, Snapshots.swift, Studio.swift, TextRecognition.swift, Theme.swift, VideoEditor.swift, WheelEditor.swift, WheelLayout.swift
+92%: Compile 46 Swift source files (arm64)
+conformance of 'NSEvent' to 'Sendable' is unavailable; this is an error in the Swift 6 language mode
+result of 'try?' is unused
+capture of 'token' with non-Sendable type '(any NSObjectProtocol)?' in a '@Sendable' closure
+add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ObjectiveC'
+capture of 'token' with non-Sendable type '(any NSObjectProtocol)?' in a '@Sendable' closure
+add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ObjectiveC'
+capture of 'session' with non-Sendable type 'AVAssetExportSession' in a '@Sendable' closure; this is an error in the Swift 6 language mode
+'masterClock' was deprecated in macOS 12.3
+capture of 'audioInput' with non-Sendable type 'AVAssetWriterInput' in a '@Sendable' closure
+capture of 'audioOutput' with non-Sendable type 'AVAssetReaderTrackOutput' in a '@Sendable' closure
+capture of 'token' with non-Sendable type '(any NSObjectProtocol)?' in a '@Sendable' closure
+add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ObjectiveC'
+/Users/runner/work/transmute/transmute/Sources/Transmute/CaptureOverlay.swift:107:23: warning: conformance of 'NSEvent' to 'Sendable' is unavailable; this is an error in the Swift 6 language mode
+            MainActor.assumeIsolated {
+                      ^
+note: conformance of 'NSEvent' to 'Sendable' has been explicitly marked unavailable here
+@_nonSendable(_assumed)
+^
+/Users/runner/work/transmute/transmute/Sources/Transmute/CaptureSelfTest.swift:609:13: warning: result of 'try?' is unused
+            try? history.add(file: url, kind: kind, width: Int(size.width), height: Int(size.height), duration: duration,
+            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/runner/work/transmute/transmute/Sources/Transmute/DragWheel.swift:177:24: warning: capture of 'token' with non-Sendable type '(any NSObjectProtocol)?' in a '@Sendable' closure
+                if let token { NotificationCenter.default.removeObserver(token) }
+                       ^
+/Applications/Xcode_26.3.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/objc/NSObject.h:15:11: note: protocol 'NSObjectProtocol' does not conform to the 'Sendable' protocol
+@protocol NSObject
+          ^
+/Users/runner/work/transmute/transmute/Sources/Transmute/DragWheel.swift:1:1: warning: add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ObjectiveC'
+import AppKit
+^
+@preconcurrency 
+/Users/runner/work/transmute/transmute/Sources/Transmute/FrameTool.swift:415:24: warning: capture of 'token' with non-Sendable type '(any NSObjectProtocol)?' in a '@Sendable' closure
+                if let token { NotificationCenter.default.removeObserver(token) }
+                       ^
+/Applications/Xcode_26.3.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/objc/NSObject.h:15:11: note: protocol 'NSObjectProtocol' does not conform to the 'Sendable' protocol
+@protocol NSObject
+          ^
+/Users/runner/work/transmute/transmute/Sources/Transmute/FrameTool.swift:1:1: warning: add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ObjectiveC'
+import AppKit
+^
+@preconcurrency 
+/Users/runner/work/transmute/transmute/Sources/Transmute/MediaConverter.swift:432:13: warning: capture of 'session' with non-Sendable type 'AVAssetExportSession' in a '@Sendable' closure; this is an error in the Swift 6 language mode
+            session.cancelExport()
+            ^
+/Applications/Xcode_26.3.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/System/Library/Frameworks/AVFoundation.framework/Headers/AVAssetExportSession.h:159:12: note: class 'AVAssetExportSession' does not conform to the 'Sendable' protocol
+@interface AVAssetExportSession : NSObject
+           ^
+/Users/runner/work/transmute/transmute/Sources/Transmute/ScreenRecorder.swift:395:35: warning: 'masterClock' was deprecated in macOS 12.3
+        writer.micClock = session.masterClock
+                                  ^
+/Users/runner/work/transmute/transmute/Sources/Transmute/Studio.swift:526:23: warning: capture of 'audioInput' with non-Sendable type 'AVAssetWriterInput' in a '@Sendable' closure
+                while audioInput.isReadyForMoreMediaData {
+                      ^
+/Applications/Xcode_26.3.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/System/Library/Frameworks/AVFoundation.framework/Headers/AVAssetWriterInput.h:39:12: note: class 'AVAssetWriterInput' does not conform to the 'Sendable' protocol
+@interface AVAssetWriterInput : NSObject
+           ^
+/Users/runner/work/transmute/transmute/Sources/Transmute/Studio.swift:527:40: warning: capture of 'audioOutput' with non-Sendable type 'AVAssetReaderTrackOutput' in a '@Sendable' closure
+                    guard let sample = audioOutput.copyNextSampleBuffer() else {
+                                       ^
+/Applications/Xcode_26.3.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/System/Library/Frameworks/AVFoundation.framework/Headers/AVAssetReaderOutput.h:201:12: note: class 'AVAssetReaderTrackOutput' does not conform to the 'Sendable' protocol
+@interface AVAssetReaderTrackOutput : AVAssetReaderOutput
+           ^
+/Users/runner/work/transmute/transmute/Sources/Transmute/Studio.swift:604:24: warning: capture of 'token' with non-Sendable type '(any NSObjectProtocol)?' in a '@Sendable' closure
+                if let token { NotificationCenter.default.removeObserver(token) }
+                       ^
+/Applications/Xcode_26.3.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/objc/NSObject.h:15:11: note: protocol 'NSObjectProtocol' does not conform to the 'Sendable' protocol
+@protocol NSObject
+          ^
+/Users/runner/work/transmute/transmute/Sources/Transmute/Studio.swift:1:1: warning: add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ObjectiveC'
+import AppKit
+^
+@preconcurrency 
+
+93%: Discovering Swift tasks after 'Compiling AnnotateExtras.swift, App.swift, AudioEditor.swift, Automation.swift, BackgroundTool.swift, CaptureChooser.swift, CaptureCoordinator.swift, CaptureHistory.swift, CaptureOverlay.swift, CaptureSelfTest.swift, CaptureSelfTest2.swift, CaptureSelfTest3.swift, CaptureSupport.swift, CaptureViews.swift, ContentView.swift, DocumentTools.swift, DragWheel.swift, Engine.swift, Feedback.swift, FloatingShelf.swift, Formats.swift, FrameTool.swift, Hotkeys.swift, ImageConverter.swift, ImageEditor.swift, JobQueue.swift, MediaConverter.swift, MetadataEditor.swift, OfficeConverter.swift, PinWindow.swift, QuickAccess.swift, ScreenRecorder.swift, ScrollCapture.swift, SelfTest.swift, ShareLinks.swift, Shell.swift, SmartNames.swift, SmartNamesSelfTest.swift, SmartNamesViews.swift, Snapshots.swift, Studio.swift, TextRecognition.swift, Theme.swift, VideoEditor.swift, WheelEditor.swift, WheelLayout.swift'
+93%: Unblock downstream dependents of Transmute (arm64)
+93%: Link Transmute (arm64)
+93%: Copy Transmute.swiftmodule (arm64)
+93%: Copy Transmute.swiftdoc (arm64)
+94%: Copy Transmute.abi.json (arm64)
+94%: Copy Transmute.swiftsourceinfo (arm64)
+conformance of 'NSEvent' to 'Sendable' is unavailable; this is an error in the Swift 6 language mode
+result of 'try?' is unused
+capture of 'token' with non-Sendable type '(any NSObjectProtocol)?' in a '@Sendable' closure
+add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ObjectiveC'
+capture of 'token' with non-Sendable type '(any NSObjectProtocol)?' in a '@Sendable' closure
+add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ObjectiveC'
+capture of 'session' with non-Sendable type 'AVAssetExportSession' in a '@Sendable' closure; this is an error in the Swift 6 language mode
+'masterClock' was deprecated in macOS 12.3
+capture of 'audioInput' with non-Sendable type 'AVAssetWriterInput' in a '@Sendable' closure
+capture of 'audioOutput' with non-Sendable type 'AVAssetReaderTrackOutput' in a '@Sendable' closure
+capture of 'token' with non-Sendable type '(any NSObjectProtocol)?' in a '@Sendable' closure
+add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ObjectiveC'
+/Users/runner/work/transmute/transmute/Sources/Transmute/CaptureOverlay.swift:107:23: warning: conformance of 'NSEvent' to 'Sendable' is unavailable; this is an error in the Swift 6 language mode
+            MainActor.assumeIsolated {
+                      ^
+note: conformance of 'NSEvent' to 'Sendable' has been explicitly marked unavailable here
+@_nonSendable(_assumed)
+^
+/Users/runner/work/transmute/transmute/Sources/Transmute/CaptureSelfTest.swift:609:13: warning: result of 'try?' is unused
+            try? history.add(file: url, kind: kind, width: Int(size.width), height: Int(size.height), duration: duration,
+            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/runner/work/transmute/transmute/Sources/Transmute/DragWheel.swift:177:24: warning: capture of 'token' with non-Sendable type '(any NSObjectProtocol)?' in a '@Sendable' closure
+                if let token { NotificationCenter.default.removeObserver(token) }
+                       ^
+/Applications/Xcode_26.3.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/objc/NSObject.h:15:11: note: protocol 'NSObjectProtocol' does not conform to the 'Sendable' protocol
+@protocol NSObject
+          ^
+/Users/runner/work/transmute/transmute/Sources/Transmute/DragWheel.swift:1:1: warning: add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ObjectiveC'
+import AppKit
+^
+@preconcurrency 
+/Users/runner/work/transmute/transmute/Sources/Transmute/FrameTool.swift:415:24: warning: capture of 'token' with non-Sendable type '(any NSObjectProtocol)?' in a '@Sendable' closure
+                if let token { NotificationCenter.default.removeObserver(token) }
+                       ^
+/Applications/Xcode_26.3.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/objc/NSObject.h:15:11: note: protocol 'NSObjectProtocol' does not conform to the 'Sendable' protocol
+@protocol NSObject
+          ^
+/Users/runner/work/transmute/transmute/Sources/Transmute/FrameTool.swift:1:1: warning: add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ObjectiveC'
+import AppKit
+^
+@preconcurrency 
+/Users/runner/work/transmute/transmute/Sources/Transmute/MediaConverter.swift:432:13: warning: capture of 'session' with non-Sendable type 'AVAssetExportSession' in a '@Sendable' closure; this is an error in the Swift 6 language mode
+            session.cancelExport()
+            ^
+/Applications/Xcode_26.3.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/System/Library/Frameworks/AVFoundation.framework/Headers/AVAssetExportSession.h:159:12: note: class 'AVAssetExportSession' does not conform to the 'Sendable' protocol
+@interface AVAssetExportSession : NSObject
+           ^
+/Users/runner/work/transmute/transmute/Sources/Transmute/ScreenRecorder.swift:395:35: warning: 'masterClock' was deprecated in macOS 12.3
+        writer.micClock = session.masterClock
+                                  ^
+/Users/runner/work/transmute/transmute/Sources/Transmute/Studio.swift:526:23: warning: capture of 'audioInput' with non-Sendable type 'AVAssetWriterInput' in a '@Sendable' closure
+                while audioInput.isReadyForMoreMediaData {
+                      ^
+/Applications/Xcode_26.3.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/System/Library/Frameworks/AVFoundation.framework/Headers/AVAssetWriterInput.h:39:12: note: class 'AVAssetWriterInput' does not conform to the 'Sendable' protocol
+@interface AVAssetWriterInput : NSObject
+           ^
+/Users/runner/work/transmute/transmute/Sources/Transmute/Studio.swift:527:40: warning: capture of 'audioOutput' with non-Sendable type 'AVAssetReaderTrackOutput' in a '@Sendable' closure
+                    guard let sample = audioOutput.copyNextSampleBuffer() else {
+                                       ^
+/Applications/Xcode_26.3.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/System/Library/Frameworks/AVFoundation.framework/Headers/AVAssetReaderOutput.h:201:12: note: class 'AVAssetReaderTrackOutput' does not conform to the 'Sendable' protocol
+@interface AVAssetReaderTrackOutput : AVAssetReaderOutput
+           ^
+/Users/runner/work/transmute/transmute/Sources/Transmute/Studio.swift:604:24: warning: capture of 'token' with non-Sendable type '(any NSObjectProtocol)?' in a '@Sendable' closure
+                if let token { NotificationCenter.default.removeObserver(token) }
+                       ^
+/Applications/Xcode_26.3.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/objc/NSObject.h:15:11: note: protocol 'NSObjectProtocol' does not conform to the 'Sendable' protocol
+@protocol NSObject
+          ^
+/Users/runner/work/transmute/transmute/Sources/Transmute/Studio.swift:1:1: warning: add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ObjectiveC'
+import AppKit
+^
+@preconcurrency 
+
+95%: Discovering Swift tasks after 'Compiling AnnotateExtras.swift, App.swift, AudioEditor.swift, Automation.swift, BackgroundTool.swift, CaptureChooser.swift, CaptureCoordinator.swift, CaptureHistory.swift, CaptureOverlay.swift, CaptureSelfTest.swift, CaptureSelfTest2.swift, CaptureSelfTest3.swift, CaptureSupport.swift, CaptureViews.swift, ContentView.swift, DocumentTools.swift, DragWheel.swift, Engine.swift, Feedback.swift, FloatingShelf.swift, Formats.swift, FrameTool.swift, Hotkeys.swift, ImageConverter.swift, ImageEditor.swift, JobQueue.swift, MediaConverter.swift, MetadataEditor.swift, OfficeConverter.swift, PinWindow.swift, QuickAccess.swift, ScreenRecorder.swift, ScrollCapture.swift, SelfTest.swift, ShareLinks.swift, Shell.swift, SmartNames.swift, SmartNamesSelfTest.swift, SmartNamesViews.swift, Snapshots.swift, Studio.swift, TextRecognition.swift, Theme.swift, VideoEditor.swift, WheelEditor.swift, WheelLayout.swift'
+95%: Unblock downstream dependents of Transmute (x86_64)
+95%: Copy Transmute.swiftmodule (x86_64)
+95%: Copy Transmute.swiftdoc (x86_64)
+95%: Link Transmute (x86_64)
+95%: Copy Transmute.abi.json (x86_64)
+95%: Copy Transmute.swiftsourceinfo (x86_64)
+98%: Create universal binary Transmute
+98%: Generate Transmute.dSYM for Transmute
+99%: Register execution policy exception for Transmute
+100%: Build succeeded
+Build complete!
+build/Spinform.app/Contents/MacOS/ffmpeg: replacing existing signature
+==> Bundled ffmpeg
+build/Spinform.app: replacing existing signature
+==> Built build/Spinform.app
+Run it with:  open build/Spinform.app
