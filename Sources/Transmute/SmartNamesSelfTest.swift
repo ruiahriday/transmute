@@ -25,7 +25,10 @@ extension SelfTest {
         print("      Apple Intelligence: \(AppleIntelligence.isBuiltIn ? "built in" : "not built in (older SDK)"), status \(AppleIntelligence.status)")
 
         await check("Smart names: file names are safe everywhere") {
-            try expect(SmartNamer.safe("Invoice: 4821 / Q4\n<draft>?", maxBytes: 150), "Invoice- 4821 - Q4 draft", "punctuation")
+            try expect(SmartNamer.safe("Invoice: 4821 / Q4\n<draft>?", maxBytes: 150), "Invoice - 4821 - Q4 draft", "punctuation")
+            try expect(SmartNamer.safe("Standup 10:30 a:b|c", maxBytes: 150), "Standup 10.30 a-b-c", "colons")
+            try expect(SmartNamer.safe("Family 👨\u{200D}👩\u{200D}👧 photo\u{202E}gnp.exe", maxBytes: 150),
+                       "Family 👨\u{200D}👩\u{200D}👧 photognp.exe", "joiners kept, overrides removed")
             try expect(SmartNamer.safe("..hidden", maxBytes: 150), "hidden", "leading dots")
             try expect(SmartNamer.safe("会議メモ 📅 2027", maxBytes: 150), "会議メモ 📅 2027", "other scripts")
             try expect(SmartNamer.safe("a\u{200B}b\u{202E}c", maxBytes: 150), "abc", "invisible characters")

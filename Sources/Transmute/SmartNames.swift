@@ -520,30 +520,48 @@ enum SmartNamer {
     }
 
     /// Text that works as a file name here and on other systems: no slashes, colons, control characters
-    /// or characters Windows refuses; no leading dot; at most `maxBytes` bytes of UTF-8, cut at a character.
+    /// or characters Windows refuses; no invisible or direction-changing characters; no leading dot;
+    /// at most `maxBytes` bytes of UTF-8, cut at a character.
     static func safe(_ text: String, maxBytes: Int) -> String {
-        var result = ""
-        for scalar in text.unicodeScalars {
+        let scalars = Array(text.unicodeScalars)
+        var result = String.UnicodeScalarView()
+        for (index, scalar) in scalars.enumerated() {
+            let value = scalar.value
             switch scalar {
-            case "/", ":", "\\", "|": result.unicodeScalars.append("-")
-            case "<", ">", "\"", "?", "*": continue
-            default:
-                if CharacterSet.controlCharacters.contains(scalar) || CharacterSet.newlines.contains(scalar) {
-                    result.unicodeScalars.append(" ")
-                } else if (0x200B...0x200F).contains(scalar.value) || (0x2028...0x202E).contains(scalar.value)
-                            || scalar.value == 0xFEFF {
-                    continue
+            case ":":
+                // "10:30" reads as "10.30" (like macOS's own screenshot names), "Re: Lunch" as "Re - Lunch".
+                let before = index > 0 ? scalars[index - 1] : nil
+                let after = index + 1 < scalars.count ? scalars[index + 1] : nil
+                if let before, let after, CharacterSet.decimalDigits.contains(before), CharacterSet.decimalDigits.contains(after) {
+                    result.append(".")
+                } else if let after, CharacterSet.whitespaces.contains(after) {
+                    result.append(contentsOf: " -".unicodeScalars)
                 } else {
-                    result.unicodeScalars.append(scalar)
+                    result.append("-")
+                }
+            case "/", "\\", "|":
+                result.append("-")
+            case "<", ">", "\"", "?", "*":
+                continue
+            default:
+                // Invisible characters and direction overrides (which can disguise a name) go; joiners stay,
+                // since emoji and some scripts need them.
+                if [0x00AD, 0x061C, 0x200B, 0x200E, 0x200F, 0xFEFF].contains(value) || (0x202A...0x202E).contains(value)
+                    || (0x2060...0x2064).contains(value) || (0x2066...0x2069).contains(value) {
+                    continue
+                } else if value < 0x20 || (0x7F...0x9F).contains(value) || CharacterSet.newlines.contains(scalar) {
+                    result.append(" ")
+                } else {
+                    result.append(scalar)
                 }
             }
         }
-        result = result.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-        result = result.trimmingCharacters(in: CharacterSet(charactersIn: ". -").union(.whitespaces))
-        while result.utf8.count > maxBytes, !result.isEmpty {
-            result.removeLast()
+        var name = String(result).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        name = name.trimmingCharacters(in: CharacterSet(charactersIn: ". -").union(.whitespaces))
+        while name.utf8.count > maxBytes, !name.isEmpty {
+            name.removeLast()
         }
-        return result.trimmingCharacters(in: CharacterSet(charactersIn: " -"))
+        return name.trimmingCharacters(in: CharacterSet(charactersIn: " -"))
     }
 
     // MARK: Files
