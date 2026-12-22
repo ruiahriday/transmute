@@ -98,9 +98,16 @@ struct SmartNamesSection: View {
         case .bad(let message):
             Label(message, systemImage: "exclamationmark.triangle.fill").font(Theme.Fonts.caption).foregroundStyle(Theme.warning)
         }
-        Text("Each screenshot is sent to Anthropic's API to be named, and your Anthropic account is billed for it (a fraction of a cent each). Don't use this for screens with private information. If Claude can't be reached, the name is made on this Mac. Get a key at console.anthropic.com.")
+        Text("Each screenshot is sent to Anthropic's API to be named, and your Anthropic account pays for it: \(costNote). Don't use this for screens with private information. If Claude can't be reached, the name is made on this Mac. Get a key at platform.claude.com.")
             .font(Theme.Fonts.caption)
             .foregroundStyle(Theme.textSecondary)
+    }
+
+    /// A rough price per screenshot (a picture of about 2,000 tokens and a short answer).
+    private var costNote: String {
+        if claudeModel.contains("haiku") { return "roughly $0.0003 a screenshot with Haiku" }
+        if claudeModel.contains("sonnet") { return "roughly half a cent a screenshot with Sonnet" }
+        return "roughly 1 to 1.5 cents a screenshot with Opus"
     }
 
     private func saveKey() {
