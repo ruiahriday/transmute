@@ -715,10 +715,15 @@ enum WindowShadow {
 enum CaptureFiles {
     /// "Spinform 2026-10-22 at 10.15.32", like macOS's own screenshot names.
     static func baseName(_ prefix: String = "Spinform", date: Date = Date()) -> String {
+        "\(prefix) \(stamp(date))"
+    }
+
+    /// "2026-10-22 at 10.15.32"
+    static func stamp(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
-        return "\(prefix) \(formatter.string(from: date))"
+        return formatter.string(from: date)
     }
 
     /// Encodes in the chosen format; HEIC falls back to PNG on Macs that can't write it.
@@ -756,10 +761,10 @@ enum CaptureFiles {
 
     /// Lets the user pick a name and place, starting from the capture folder.
     @MainActor
-    static func saveAs(_ url: URL) -> URL? {
+    static func saveAs(_ url: URL, suggestedName: String? = nil) -> URL? {
         NSApp.activate(ignoringOtherApps: true)
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = url.lastPathComponent
+        panel.nameFieldStringValue = suggestedName ?? url.lastPathComponent
         panel.directoryURL = CaptureSettings.folder
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let target = panel.url else { return nil }

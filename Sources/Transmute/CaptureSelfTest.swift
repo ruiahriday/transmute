@@ -623,5 +623,6 @@ extension Snapshots {
                 .tint(Theme.accent)
         }
         await moreCaptureShots(suffix: suffix, output: output, art: art, fixtures: fixtures, screenshotURL: screenshotURL)
+        await smartNameShots(suffix: suffix, output: output, art: art)
     }
 }

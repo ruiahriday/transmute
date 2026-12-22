@@ -38,6 +38,20 @@ struct HistoryItem: Codable, Identifiable, Equatable, Hashable {
     var width: Int
     var height: Int
     var duration: Double?
+    /// The smart name ("Quarterly plan"), the app it came from, and the text read from it, for search.
+    var title: String? = nil
+    var app: String? = nil
+    var text: String? = nil
+
+    /// True when every word of `query` is in the name, app, text, kind or date (case and accents ignored).
+    func matches(_ query: String) -> Bool {
+        func fold(_ text: String) -> String { text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+        let words = fold(query).split(whereSeparator: { $0.isWhitespace })
+        guard !words.isEmpty else { return true }
+        let haystack = fold([title, app, text, kind.label, date.formatted(date: .complete, time: .shortened)]
+            .compactMap { $0 }.joined(separator: " "))
+        return words.allSatisfy { haystack.contains($0) }
+    }
 }
 
 /// Recent captures and recordings, kept in Application Support/Spinform/History with an index file.
@@ -84,6 +98,15 @@ final class CaptureHistory: ObservableObject {
         return item
     }
 
+    /// Adds a capture's smart name and text, so the history can be searched.
+    func describe(_ id: UUID, name: SmartName) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].title = name.title
+        items[index].app = name.app
+        items[index].text = name.text.isEmpty ? nil : name.text
+        save()
+    }
+
     func delete(_ item: HistoryItem) {
         try? FileManager.default.removeItem(at: url(for: item))
         items.removeAll { $0.id == item.id }
@@ -110,8 +133,12 @@ final class CaptureHistory: ObservableObject {
     func restore(_ item: HistoryItem, to folder: URL = CaptureSettings.folder) throws -> URL {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let prefix = item.kind.isVideo ? "Spinform Recording" : "Spinform"
-        let target = OutputPaths.unique(in: folder, base: CaptureFiles.baseName(prefix, date: item.date),
-                                        ext: url(for: item).pathExtension)
+        var base = CaptureFiles.baseName(prefix, date: item.date)
+        if let title = item.title {
+            let name = SmartName(title: title, app: item.app, keywords: [], text: item.text ?? "", engine: "")
+            base = SmartNamer.fileBase(name, date: item.date, keepDate: UserDefaults.standard.bool(forKey: Prefs.smartNamesKeepDate))
+        }
+        let target = OutputPaths.unique(in: folder, base: base, ext: url(for: item).pathExtension)
         try FileManager.default.copyItem(at: url(for: item), to: target)
         return target
     }
@@ -237,7 +264,13 @@ enum HistoryWindow {
 struct HistoryView: View {
     @ObservedObject var history: CaptureHistory
     @State private var filter: Filter = .all
+    @State private var query: String
     @State private var confirmClear = false
+
+    init(history: CaptureHistory, query: String = "") {
+        self.history = history
+        _query = State(initialValue: query)
+    }
 
     enum Filter: String, CaseIterable, Identifiable {
         case all = "All", screenshots = "Screenshots", recordings = "Recordings", text = "Text"
@@ -261,7 +294,7 @@ struct HistoryView: View {
         }
     }
 
-    private var shown: [HistoryItem] { history.items.filter { filter.includes($0.kind) } }
+    private var shown: [HistoryItem] { history.items.filter { filter.includes($0.kind) && $0.matches(query) } }
 
     private var days: [(title: String, items: [HistoryItem])] {
         let calendar = Calendar.current
@@ -289,6 +322,7 @@ struct HistoryView: View {
             AppBackground()
             VStack(spacing: 12) {
                 header
+                searchField
                 if shown.isEmpty {
                     empty.crispCard(padding: 0)
                 } else {
@@ -342,6 +376,28 @@ struct HistoryView: View {
         }
     }
 
+    /// Finds captures by their smart name, app, or any text in them.
+    private var searchField: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(Theme.textSecondary)
+            TextField("Search by name, app or any text in a capture", text: $query)
+                .textFieldStyle(.plain)
+                .font(Theme.Fonts.body)
+            if !query.isEmpty {
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.textTertiary)
+                    .help("Clear the search")
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous).strokeBorder(Theme.hairline))
+    }
+
     private var retentionText: String {
         let days = CaptureSettings.historyDays
         let count = "\(history.items.count) item\(history.items.count == 1 ? "" : "s")"
@@ -352,11 +408,13 @@ struct HistoryView: View {
 
     private var empty: some View {
         VStack(spacing: 10) {
-            Image(systemName: "camera.viewfinder")
+            Image(systemName: query.isEmpty ? "camera.viewfinder" : "magnifyingglass")
                 .font(.system(size: 34, weight: .semibold))
                 .foregroundStyle(Theme.textSecondary)
-            Text("No captures yet").font(.system(size: 20, weight: .bold, design: .rounded)).foregroundStyle(Theme.textPrimary)
-            Text("Screenshots and recordings show up here, so you can find, edit or share them later.")
+            Text(query.isEmpty ? "No captures yet" : "Nothing matches “\(query)”")
+                .font(.system(size: 20, weight: .bold, design: .rounded)).foregroundStyle(Theme.textPrimary)
+            Text(query.isEmpty ? "Screenshots and recordings show up here, so you can find, edit or share them later."
+                 : "Search looks at each capture's name, its app and the text in it.")
                 .font(Theme.Fonts.body)
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
@@ -397,14 +455,30 @@ struct HistoryCard: View {
                     if hovering { actions.transition(.opacity) }
                 }
                 .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
-            HStack(spacing: 6) {
-                Text(item.date.formatted(date: .omitted, time: .shortened))
-                    .font(Theme.Fonts.bodyStrong)
-                    .foregroundStyle(Theme.textPrimary)
-                Spacer()
-                Text(detail)
-                    .font(Theme.Fonts.caption.monospacedDigit())
-                    .foregroundStyle(Theme.textSecondary)
+            VStack(alignment: .leading, spacing: 2) {
+                if let title = item.title {
+                    Text(title)
+                        .font(Theme.Fonts.bodyStrong)
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help(item.app.map { "\(title) · \($0)" } ?? title)
+                }
+                HStack(spacing: 6) {
+                    Text(item.date.formatted(date: .omitted, time: .shortened))
+                        .font(item.title == nil ? Theme.Fonts.bodyStrong : Theme.Fonts.caption)
+                        .foregroundStyle(item.title == nil ? Theme.textPrimary : Theme.textSecondary)
+                    if let app = item.app {
+                        Text(app)
+                            .font(Theme.Fonts.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    Text(detail)
+                        .font(Theme.Fonts.caption.monospacedDigit())
+                        .foregroundStyle(Theme.textSecondary)
+                }
             }
             .padding(.horizontal, 9)
             .padding(.vertical, 7)

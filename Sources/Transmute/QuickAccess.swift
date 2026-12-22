@@ -133,11 +133,12 @@ final class QuickAccess: ObservableObject {
 
     /// Brings back the card closed last, if its file is still there.
     func restoreLast() {
-        guard let result = lastClosed, FileManager.default.fileExists(atPath: result.url.path) else {
+        guard let result = lastClosed, FileManager.default.fileExists(atPath: SmartNames.shared.resolve(result.url).path) else {
             Toast.show("Nothing to restore", detail: "Closed capture cards can be brought back here.", symbol: "exclamationmark.triangle.fill")
             return
         }
         lastClosed = nil
+        // The same URL as before (not the renamed one), so the card still finds its smart name.
         show(CaptureResult(url: result.url, kind: result.kind, savedToFolder: result.savedToFolder,
                            pixelSize: result.pixelSize, duration: result.duration))
     }
@@ -202,43 +203,58 @@ final class QuickAccess: ObservableObject {
         let id = result.id
         let url = result.url
         let coordinator = CaptureCoordinator.shared
+        let names = SmartNames.shared
+        /// Runs `body` with the capture's file once its smart name is settled (a moment at most),
+        /// so an editor never opens a file that's about to be renamed.
+        func withFile(_ body: @escaping @MainActor (URL) -> Void) {
+            if !names.isNaming(url) {
+                body(names.resolve(url))
+                return
+            }
+            Task { @MainActor in body(await names.settled(url)) }
+        }
         return QuickActions(
             copy: { [weak self] in
-                coordinator.copy(url)
+                // Copying reads the file right now, on the main thread, so the current name is safe to use.
+                coordinator.copy(names.resolve(url))
                 self?.dismiss(id)
             },
             save: { [weak self] in
-                if let saved = CaptureFiles.saveAs(url) {
-                    Toast.show("Saved \(saved.lastPathComponent)", detail: saved.deletingLastPathComponent().path)
-                    self?.dismiss(id)
+                withFile { file in
+                    if let saved = CaptureFiles.saveAs(file, suggestedName: names.suggestedFileName(for: url)) {
+                        Toast.show("Saved \(saved.lastPathComponent)", detail: saved.deletingLastPathComponent().path)
+                        self?.dismiss(id)
+                    }
                 }
             },
             annotate: { [weak self] in
                 self?.dismiss(id)
-                coordinator.edit(url)
+                withFile { coordinator.edit($0) }
             },
             pin: { [weak self] in
                 self?.dismiss(id)
-                PinController.open(url: url)
+                withFile { PinController.open(url: $0) }
             },
             frame: { [weak self] in
                 self?.dismiss(id)
-                FrameToolWindow.open(url)
+                withFile { FrameToolWindow.open($0) }
             },
             gif: { [weak self] in
                 self?.dismiss(id)
-                coordinator.makeGIF(from: url)
+                withFile { coordinator.makeGIF(from: $0) }
             },
             text: {
-                coordinator.recognizeText(inFile: url)
+                withFile { coordinator.recognizeText(inFile: $0) }
             },
             studio: { [weak self] in
                 self?.dismiss(id)
-                StudioWindow.open(url)
+                withFile { StudioWindow.open($0) }
             },
             share: { view in
-                let picker = NSSharingServicePicker(items: [url])
-                if let view { picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY) }
+                withFile { file in
+                    let picker = NSSharingServicePicker(items: [file])
+                    if let view { picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY) }
+                }
             },
             close: { [weak self] in self?.dismiss(id) },
             hover: { [weak self] inside in self?.hover(id, inside) })
@@ -268,12 +284,16 @@ struct QuickAccessCard: View {
     let result: CaptureResult
     let actions: QuickActions
     var forceHover = false
+    @ObservedObject private var names = SmartNames.shared
     @State private var hovering = false
     @State private var shareView: NSView?
 
+    /// Where the file is now (it's renamed once its smart name is ready).
+    private var fileURL: URL { names.resolve(result.url) }
+
     var body: some View {
         VStack(spacing: 0) {
-            ThumbnailView(url: result.url)
+            ThumbnailView(url: fileURL)
                 .frame(height: 138)
                 .frame(maxWidth: .infinity)
                 .clipped()
@@ -289,6 +309,7 @@ struct QuickAccessCard: View {
                     .background(Color.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                     .padding(7)
                 }
+                .overlay(alignment: .topLeading) { nameBadge }
                 .overlay(alignment: .topTrailing) {
                     if hovering || forceHover {
                         Button(action: actions.close) {
@@ -304,7 +325,8 @@ struct QuickAccessCard: View {
                         .help("Close")
                     }
                 }
-                .onDrag { NSItemProvider(contentsOf: result.url) ?? NSItemProvider() }
+                // A file being dragged keeps the name it has, so the app it's dropped on can still read it.
+                .onDrag { NSItemProvider(contentsOf: names.hold(result.url)) ?? NSItemProvider() }
                 .help("Drag into any app")
             Divider()
             HStack(spacing: 2) {
@@ -342,8 +364,27 @@ struct QuickAccessCard: View {
 
     /// "1280×720 · 245 KB"
     private var infoText: String {
-        guard let size = FileInfo.size(of: result.url) else { return result.detail }
+        guard let size = FileInfo.size(of: fileURL) else { return result.detail }
         return "\(result.detail) · \(size)"
+    }
+
+    /// "✨ Naming…" while the capture is read, then its smart name.
+    @ViewBuilder private var nameBadge: some View {
+        if names.isNaming(result.url) || names.name(for: result.url) != nil {
+            HStack(spacing: 4) {
+                Image(systemName: "sparkles")
+                Text(names.name(for: result.url)?.title ?? "Naming…").lineLimit(1).truncationMode(.tail)
+            }
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(Color.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .frame(maxWidth: 220, alignment: .leading)
+            .padding(7)
+            .help(names.name(for: result.url) == nil ? "Reading the capture to name it" : "Saved as \(fileURL.lastPathComponent)")
+            .transition(.opacity)
+        }
     }
 
     private func tool(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {

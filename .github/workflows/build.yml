@@ -20,11 +20,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Show toolchain
+      # The newest Xcode has the macOS 26 SDK, which Spinform needs for Apple Intelligence (smart names).
+      - name: Use the newest Xcode
         run: |
-          sw_vers
-          xcodebuild -version
-          swift --version
+          mkdir -p logs
+          newest="$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | grep -vi beta | tail -1 || true)"
+          if [[ -n "$newest" ]]; then sudo xcode-select -s "$newest/Contents/Developer"; fi
+          {
+            echo "Xcodes on this runner:"; ls -d /Applications/Xcode*.app
+            echo "Using: $(xcode-select -p)"
+            sw_vers
+            xcodebuild -version
+            swift --version 2>&1
+            echo "macOS SDK $(xcrun --sdk macosx --show-sdk-version)"
+          } 2>&1 | tee logs/toolchain.log
 
       - name: Download ffmpeg (static, Apple Silicon + Intel)
         run: |
@@ -58,6 +67,15 @@ jobs:
         run: |
           set -euo pipefail
           lipo -info build/Spinform.app/Contents/MacOS/Spinform
+          # Apple Intelligence must be linked weakly, or the app won't open on macOS 13-15.
+          links="$(otool -l build/Spinform.app/Contents/MacOS/Spinform | grep -B3 FoundationModels || true)"
+          if [[ -n "$links" ]]; then
+            echo "$links" | tee -a logs/toolchain.log
+            if [[ "$links" == *LC_LOAD_DYLIB* ]]; then echo "::error::FoundationModels is linked strongly"; exit 1; fi
+            echo "FoundationModels is weakly linked" | tee -a logs/toolchain.log
+          else
+            echo "Built without FoundationModels" | tee -a logs/toolchain.log
+          fi
           plutil -lint build/Spinform.app/Contents/Info.plist
           codesign --verify --deep --strict --verbose=2 build/Spinform.app
 
@@ -132,6 +150,7 @@ jobs:
         if: always()
         run: |
           level() { if [[ "$1" == "failure" ]]; then echo error; else echo notice; fi; }
+          bash scripts/ci-report.sh notice "Toolchain" logs/toolchain.log 40
           bash scripts/ci-report.sh "$(level '${{ steps.build.outcome }}')" "Build" logs/build.log
           bash scripts/ci-report.sh "$(level '${{ steps.launch.outcome }}')" "Launch test" logs/launch.log 40
           bash scripts/ci-report.sh "$(level '${{ steps.selftest.outcome }}')" "Fixtures" logs/fixtures.log 40

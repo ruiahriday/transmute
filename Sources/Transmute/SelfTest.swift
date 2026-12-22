@@ -827,6 +827,7 @@ enum SelfTest {
         }
 
         await captureChecks(outDir: outDir, inputs: inputs)
+        await smartNameChecks(outDir: outDir)
 
         print("\n\(passed) passed, \(failed.count) failed, \(skipped) skipped")
         for name in failed { print("  FAILED: \(name)") }

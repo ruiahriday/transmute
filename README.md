@@ -74,6 +74,14 @@ files in a folder and prints PASS or FAIL for each one. `scripts/make-fixtures.s
   the notch (the middle of the top edge on screens without one) and it opens under them.
   It also opens from the menu bar icon, the Tools tab, or the *Float* bubble on the
   actions wheel. Shake and notch can be turned off in Settings.
+- **Smart names:** each screenshot Spinform takes is read on your Mac (its text, the window
+  it came from, what's in the picture) and saved under a name that says what it shows, such
+  as `Invoice 4821 (Safari) 2026-12-22 at 12.14.05.png`. Spotlight, Finder and the search box
+  in Capture History find it by that name and by any text in it. On macOS 26 with Apple
+  Intelligence turned on, Apple's on-device model writes the names. **Settings → Smart names**
+  turns it off, leaves out the date, names macOS's own ⌘⇧3 / ⌘⇧4 screenshots too, renames
+  pictures you already have, or lets Claude write the names instead (Claude sees the picture
+  itself; it needs an Anthropic API key, and each screenshot is sent to Anthropic).
 - **Drag wheel:** start dragging files anywhere (Finder, the Desktop, Mail…) and hold a key:
   - **⇧ Shift** shows a ring of output formats,
   - **⌘ Command** shows tools (half size, quarter size, clean metadata, split or merge
@@ -150,6 +158,8 @@ Sources/Transmute/
   AudioEditor.swift     Audio editor: trim, normalize, volume, fades, bleeps, channels
   MetadataEditor.swift  Metadata viewer and editor for photos, media and PDFs
   FloatingShelf.swift   The always-on-top shelf for parking files
+  SmartNames.swift      Smart names for captures: reading, naming, renaming, Spotlight tags,
+                        Apple Intelligence and Claude; SmartNamesViews.swift is its Settings
   Shell.swift           Runs ffmpeg, tar and other command-line tools
 scripts/make-fixtures.sh  Sample files for the self-test
 .github/workflows/build.yml  Mac build server: build, test, package, publish

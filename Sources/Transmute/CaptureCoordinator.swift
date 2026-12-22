@@ -11,6 +11,10 @@ final class CaptureCoordinator: ObservableObject {
     @Published private(set) var busy = false
     /// The history copy made by the last store(), so Studio can find a recording's pointer path from either copy.
     private var lastHistoryURL: URL?
+    /// The history entry made by the last store(), to add the capture's smart name to.
+    private var lastHistoryID: UUID?
+    /// The app and window the capture being taken shows, for its smart name.
+    private var pendingSource: CaptureSource?
     private static let previousAreaKey = "capturePreviousArea"
 
     func perform(_ action: CaptureAction) {
@@ -132,8 +136,10 @@ final class CaptureCoordinator: ObservableObject {
             rememberArea(rect)
             if timer > 0 {
                 await Countdown.run(seconds: timer, centredOn: rect)
+                pendingSource = CaptureSourceFinder.source(for: rect)
                 return try await ScreenGrabber.captureArea(rect, excludingSelf: false)
             }
+            pendingSource = CaptureSourceFinder.source(for: rect)
             if !CaptureSettings.freezeScreen {
                 // The screen wasn't frozen, so take what's there now that the crosshair has gone.
                 try? await Task.sleep(nanoseconds: 120_000_000)
@@ -145,6 +151,7 @@ final class CaptureCoordinator: ObservableObject {
             // Give the overlay a moment to leave the screen.
             try? await Task.sleep(nanoseconds: 120_000_000)
             if timer > 0 { await Countdown.run(seconds: timer, centredOn: window.frame) }
+            pendingSource = CaptureSourceFinder.source(forWindow: window.id)
             return try await captureWindowWithBackdrop(window)
         }
     }
@@ -182,6 +189,7 @@ final class CaptureCoordinator: ObservableObject {
             try? await Task.sleep(nanoseconds: 250_000_000)
         }
         defer { if hideIcons { DesktopIconHider.hide() } }
+        pendingSource = CaptureSourceFinder.source(for: screen.frame)
         return try await ScreenGrabber.captureScreen(screen).image
     }
 
@@ -198,6 +206,7 @@ final class CaptureCoordinator: ObservableObject {
             try? await Task.sleep(nanoseconds: 250_000_000)
         }
         defer { if hideIcons { DesktopIconHider.hide() } }
+        pendingSource = CaptureSourceFinder.source(for: rect)
         return try await ScreenGrabber.captureArea(rect, excludingSelf: true)
     }
 
@@ -219,7 +228,9 @@ final class CaptureCoordinator: ObservableObject {
             return
         }
         rememberArea(rect)
+        let source = CaptureSourceFinder.source(for: rect)
         if let image = await ScrollCaptureSession.run(area: rect) {
+            pendingSource = source
             deliver(image, kind: .scrolling)
         }
     }
@@ -310,18 +321,31 @@ final class CaptureCoordinator: ObservableObject {
 
     // MARK: Results
 
-    /// Saves, copies, keeps and shows a new picture.
+    /// Saves, copies, keeps and shows a new picture, then names it by what's in it (Smart names in Settings).
     func deliver(_ image: CGImage, kind: HistoryItem.Kind) {
+        let source = pendingSource ?? .none
+        pendingSource = nil
         guard let encoded = CaptureFiles.encode(image, format: CaptureSettings.format, scale: ScreenGrabber.lastScale) else {
             Toast.show("Couldn't save the capture", symbol: "exclamationmark.triangle.fill")
             return
         }
-        let name = CaptureFiles.baseName()
+        let date = Date()
+        let name = CaptureFiles.baseName(date: date)
         let size = CGSize(width: image.width, height: image.height)
         do {
             let file = try store(encoded.data, ext: encoded.ext, name: name, kind: kind, size: size, duration: nil)
             if CaptureSettings.copyToClipboard { CaptureFiles.copyImage(at: file.url) }
-            present(CaptureResult(url: file.url, kind: kind, savedToFolder: file.saved, pixelSize: size))
+            let result = CaptureResult(url: file.url, kind: kind, savedToFolder: file.saved, pixelSize: size)
+            let showsCard = Self.showsCard(for: result)
+            // The file is saved straight away under the date; the smart name follows a moment later.
+            // Without a card, the "Saved" message waits for the final name.
+            let naming = SmartNames.shared.start(image: image, file: file.url, savedToFolder: file.saved,
+                                                 historyID: lastHistoryID, source: source, date: date) { final in
+                if !showsCard && file.saved {
+                    Toast.show("Saved \(final.lastPathComponent)", detail: CaptureSettings.copyToClipboard ? "Also copied" : nil)
+                }
+            }
+            present(result, announceSave: !naming)
         } catch {
             Toast.show("Couldn't save the capture", detail: error.localizedDescription, symbol: "exclamationmark.triangle.fill")
         }
@@ -356,6 +380,7 @@ final class CaptureCoordinator: ObservableObject {
         }
         var kept: URL?
         lastHistoryURL = nil
+        lastHistoryID = nil
         let days = CaptureSettings.historyDays
         if days > 0 {
             let source: URL
@@ -370,6 +395,7 @@ final class CaptureCoordinator: ObservableObject {
             if saved == nil { try? FileManager.default.removeItem(at: source) }
             kept = CaptureHistory.shared.url(for: item)
             lastHistoryURL = kept
+            lastHistoryID = item.id
             CaptureHistory.shared.prune(keepingDays: days)
         }
         if let saved { return (saved, true) }
@@ -380,14 +406,22 @@ final class CaptureCoordinator: ObservableObject {
         return (temp, false)
     }
 
-    private func present(_ result: CaptureResult) {
-        if CaptureSettings.showOverlay || (!result.savedToFolder && !CaptureSettings.copyToClipboard) {
+    /// The quick access card, or a short message when the card is turned off.
+    /// `announceSave` false: the "Saved" message comes later (once the capture has its smart name).
+    private func present(_ result: CaptureResult, announceSave: Bool = true) {
+        if Self.showsCard(for: result) {
             QuickAccess.shared.show(result)
         } else if result.savedToFolder {
-            Toast.show("Saved \(result.url.lastPathComponent)", detail: CaptureSettings.copyToClipboard ? "Also copied" : nil)
+            if announceSave {
+                Toast.show("Saved \(result.url.lastPathComponent)", detail: CaptureSettings.copyToClipboard ? "Also copied" : nil)
+            }
         } else {
             Toast.show("Copied to the clipboard")
         }
+    }
+
+    private static func showsCard(for result: CaptureResult) -> Bool {
+        CaptureSettings.showOverlay || (!result.savedToFolder && !CaptureSettings.copyToClipboard)
     }
 
     // MARK: Actions on results

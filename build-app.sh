@@ -15,10 +15,22 @@ if [[ "${UNIVERSAL:-0}" == "1" ]]; then
   ARCH_FLAGS=(--arch arm64 --arch x86_64)
 fi
 
+# Apple Intelligence (the FoundationModels framework) comes with the macOS 26 SDK. It's linked
+# weakly, so the app still opens on macOS 13-15, where the framework doesn't exist. With an older
+# SDK the app is built without it and names screenshots from their text alone.
+LINK_FLAGS=()
+SDK_PATH="$(xcrun --sdk macosx --show-sdk-path 2>/dev/null || true)"
+if [[ -n "$SDK_PATH" && -d "$SDK_PATH/System/Library/Frameworks/FoundationModels.framework" ]]; then
+  LINK_FLAGS=(-Xlinker -weak_framework -Xlinker FoundationModels)
+  echo "==> Apple Intelligence: built in (SDK $(xcrun --sdk macosx --show-sdk-version))"
+else
+  echo "==> Apple Intelligence: not built in (this macOS SDK has no FoundationModels)"
+fi
+
 echo "==> Compiling (release)…"
 # The ${a[@]+...} form keeps macOS's bash 3.2 happy with an empty array under `set -u`.
-swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"}
-BIN_DIR="$(swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-path)"
+swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} ${LINK_FLAGS[@]+"${LINK_FLAGS[@]}"}
+BIN_DIR="$(swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} ${LINK_FLAGS[@]+"${LINK_FLAGS[@]}"} --show-bin-path)"
 
 APP="build/Spinform.app"
 rm -rf "$APP"

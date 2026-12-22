@@ -27,8 +27,11 @@
     <key>NSCameraUsageDescription</key>
     <string>Spinform shows your camera in a bubble in a screen recording when you turn on Camera. Recordings stay on this Mac.</string>
     <key>NSScreenCaptureUsageDescription</key>
-    <string>Spinform takes screenshots and screen recordings when you ask it to. Everything stays on this Mac.</string>
+    <string>Spinform takes screenshots and screen recordings when you ask it to. They stay on this Mac.</string>
     <key>NSHighResolutionCapable</key>
+    <true/>
+    <!-- Built with the macOS 26 SDK (for Apple Intelligence) but keeps Spinform's own crisp look on macOS 26. -->
+    <key>UIDesignRequiresCompatibility</key>
     <true/>
     <key>CFBundleURLTypes</key>
     <array>

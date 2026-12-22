@@ -70,6 +70,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let days = CaptureSettings.historyDays
         if days > 0 { CaptureHistory.shared.prune(keepingDays: days) }
         DesktopPicture.refresh()
+        // Names macOS's own screenshots too, when that's turned on in Settings.
+        SystemScreenshotWatcher.shared.update()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -300,6 +302,7 @@ struct SettingsView: View {
                 }
                 SharedLinksSection()
                 CaptureSettingsSections()
+                SmartNamesSection()
                 Section("Floating files") {
                     Toggle("Open when I shake files while dragging them", isOn: $shakeToShelf)
                     Toggle("Open when I drag files up to the notch", isOn: $notchToShelf)

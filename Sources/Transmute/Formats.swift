@@ -224,6 +224,7 @@ enum Prefs {
             outputMode: OutputMode.besideOriginal.rawValue,
         ])
         registerCaptureDefaults()
+        registerSmartNameDefaults()
     }
 }
 
